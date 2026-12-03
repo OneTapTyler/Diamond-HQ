@@ -8,7 +8,9 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
   const [text, setText] = useState(initial.mode === "name" ? initial.q : initial.zip);
   const [miles, setMiles] = useState(initial.miles);
   const [kind, setKind] = useState(initial.kind);
-  const isZip = /^\d{0,5}$/.test(text.trim());
+  // Only a full five-digit number is a zip code. Anything shorter ("215") or with letters is a league name search.
+  const isZip = /^\d{5}$/.test(text.trim());
+  const distanceOn = isZip || text.trim() === "";
   const fill = `${((miles - 5) / (150 - 5)) * 100}%`;
 
   return (
@@ -28,9 +30,9 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
       </div>
 
       <div className="mt-6 flex flex-col md:flex-row items-center justify-center gap-x-8 gap-y-5">
-        <div className={`flex items-center gap-4 transition-opacity ${isZip ? "" : "opacity-30"}`}>
+        <div className={`flex items-center gap-4 transition-opacity ${distanceOn ? "" : "opacity-30"}`}>
           <label htmlFor="miles" className="text-sm font-semibold text-white/60 whitespace-nowrap">Within</label>
-          <input id="miles" name="miles" type="range" min={5} max={150} step={5} value={miles} disabled={!isZip}
+          <input id="miles" name="miles" type="range" min={5} max={150} step={5} value={miles} disabled={!distanceOn}
             onChange={(e) => setMiles(Number(e.target.value))} className="range range-dark w-48 sm:w-56" style={{ ["--fill" as string]: fill }} />
           <span className="font-display font-black italic text-2xl gold-metal tabular-nums whitespace-nowrap w-24 pr-2 overflow-visible">{miles} mi</span>
         </div>
