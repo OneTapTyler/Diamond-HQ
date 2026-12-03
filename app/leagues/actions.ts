@@ -1,0 +1,59 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { supabaseServer } from "@/lib/supabase";
+import { lookupZip } from "@/lib/geo";
+
+const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new"]);
+
+export async function createLeague(formData: FormData) {
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login?next=/leagues/new");
+
+  const place = lookupZip(String(formData.get("zip") || ""));
+  if (!place) redirect(`/leagues/new?error=${encodeURIComponent("That zip code wasn't found.")}`);
+
+  const slug = String(formData.get("slug") || "").toLowerCase().trim().replace(/[^a-z0-9-]/g, "") || null;
+  if (slug && (RESERVED.has(slug) || slug.length < 3)) redirect(`/leagues/new?error=${encodeURIComponent("That web address is taken. Try another.")}`);
+
+  const { data, error } = await supabase.from("leagues").insert({
+    name: String(formData.get("name")),
+    slug,
+    primary_color: /^#[0-9a-f]{6}$/i.test(String(formData.get("primary_color"))) ? String(formData.get("primary_color")) : "#d9622b",
+    city: place.city, state: place.state, zip: place.zip,
+    latitude: place.latitude, longitude: place.longitude,
+    game_nights: String(formData.get("game_nights") || "") || null,
+    division: String(formData.get("division") || "Men's Slowpitch"),
+    description: String(formData.get("description") || "") || null,
+    contact_email: String(formData.get("contact_email") || user.email || ""),
+    created_by: user.id,
+  }).select("id").single();
+  if (error) {
+    const msg = error.code === "23505" ? "That web address is taken. Try another." : error.message;
+    redirect(`/leagues/new?error=${encodeURIComponent(msg)}`);
+  }
+
+  // The commissioner is automatically the first member
+  await supabase.from("league_members").insert({ league_id: data.id, user_id: user.id, role: "commissioner" });
+  redirect(`/${slug ?? data.id}`);
+}
+
+export async function joinLeague(formData: FormData) {
+  const id = Number(formData.get("league_id"));
+  const path = String(formData.get("path") || "/");
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
+  await supabase.from("league_members").insert({ league_id: id, user_id: user.id });
+  revalidatePath(path);
+}
+
+export async function leaveLeague(formData: FormData) {
+  const id = Number(formData.get("league_id"));
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  await supabase.from("league_members").delete().eq("league_id", id).eq("user_id", user.id);
+  revalidatePath(String(formData.get("path") || "/"));
+}
