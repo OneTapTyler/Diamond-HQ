@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase";
 import { lookupZip } from "@/lib/geo";
 import Finder from "./components/Finder";
 import HeroCard from "./components/HeroCard";
+import StadiumLights from "./components/StadiumLights";
 import FieldArt from "./components/FieldArt";
 import { Crest } from "./components/Logo";
 import ResultCard, { type SearchResult } from "./components/ResultCard";
@@ -56,12 +57,13 @@ export default function Home({ searchParams }: { searchParams: SP }) {
   return (
     <div className="bg-night text-white">
       {/* Hero: night game under the lights */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden grain">
         <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_0%,#1b3dd6_0%,#0b1550_45%,#060a1f_85%)]" aria-hidden="true" />
+        <StadiumLights />
         <FieldArt />
         <div className="relative max-w-6xl mx-auto px-5 pt-32 pb-20 min-h-[92vh] flex flex-col items-center justify-center text-center">
           <h1><span className="sr-only">Diamond HQ</span><Crest height={300} priority className="w-auto h-[200px] sm:h-[280px] lg:h-[300px] drop-shadow-[0_20px_60px_rgba(255,194,46,.35)]" /></h1>
-          <p className="mt-4 font-display font-extrabold text-2xl sm:text-3xl text-white/85">Every at-bat counts.</p>
+          <p className="mt-4 font-display font-extrabold italic text-2xl sm:text-3xl text-white/85 -skew-x-6">Every at-bat counts.</p>
           <p className="mt-4 text-lg text-white/60 max-w-xl">Join a softball league near you. Make your player profile once, and every hit goes on your record.</p>
           <div id="find" className="mt-10 w-full scroll-mt-24">
             <Suspense fallback={<div className="h-20 max-w-3xl mx-auto rounded-full bg-white/10" />}><FinderBox searchParams={searchParams} /></Suspense>
@@ -75,7 +77,7 @@ export default function Home({ searchParams }: { searchParams: SP }) {
       {/* How it works: a real sequence */}
       <section className="border-t hairline">
         <div className="max-w-6xl mx-auto px-5 py-28">
-          <h2 className="font-display font-extrabold text-5xl sm:text-7xl leading-[.9] max-w-3xl">From the couch to the lineup card in three steps</h2>
+          <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9] max-w-3xl">From the couch to the lineup card in three steps</h2>
           <ol className="mt-16 grid gap-12 md:grid-cols-3">
             {[
               ["Find your league", "Search by zip code or name. Slide the distance to see what's close, or what's worth the drive."],
@@ -83,7 +85,7 @@ export default function Home({ searchParams }: { searchParams: SP }) {
               ["Play and get credit", "Your commissioner records the box score. Your average, homers and RBI update on your profile for everyone to see."],
             ].map(([t, b], i) => (
               <li key={t}>
-                <span className="font-display font-extrabold text-8xl leading-none gold-metal">{i + 1}</span>
+                <span className="font-display font-black text-8xl leading-none gold-metal">{i + 1}</span>
                 <h3 className="mt-4 font-display font-extrabold text-3xl">{t}</h3>
                 <p className="mt-3 text-white/60 leading-relaxed">{b}</p>
               </li>
@@ -94,16 +96,16 @@ export default function Home({ searchParams }: { searchParams: SP }) {
 
       {/* Formats */}
       <section className="max-w-6xl mx-auto px-5 pb-28">
-        <h2 className="font-display font-extrabold text-5xl sm:text-7xl leading-[.9]">Leagues and tournaments</h2>
+        <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Leagues and tournaments</h2>
         <div className="mt-12 grid gap-5 lg:grid-cols-[1fr_1.35fr]">
           <Link href="/?kind=league#find" className="group relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#2f5bff] to-[#0e1f7a] p-8 min-h-[380px] flex flex-col justify-end">
-            <h3 className="relative font-display font-extrabold text-6xl leading-none">Leagues</h3>
+            <h3 className="relative font-display font-black italic text-6xl leading-none">Leagues</h3>
             <p className="relative mt-4 text-lg text-white/80">Full seasons on weeknights and weekends. Rosters, box scores, standings and leaders, all kept for you.</p>
             <span className="relative mt-6 font-bold underline decoration-2 underline-offset-4 group-hover:decoration-4">Browse leagues</span>
           </Link>
           <Link href="/?kind=tournament#find" className="group relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#ffe08a] via-[#ffc22e] to-[#b97c00] text-night p-8 sm:p-10 min-h-[380px] flex flex-col justify-end">
             <Crest height={260} className="absolute -right-6 -top-6 w-auto h-[260px] opacity-25 rotate-12 group-hover:opacity-35 transition-opacity" />
-            <h3 className="relative font-display font-extrabold text-7xl sm:text-8xl leading-[.85]">Tournaments</h3>
+            <h3 className="relative font-display font-black italic text-7xl sm:text-8xl leading-[.85]">Tournaments</h3>
             <p className="relative mt-4 text-lg max-w-md">Weekend brackets with rings on the line. Register your team, follow the bracket live, and see who takes home the hardware.</p>
             <span className="relative mt-6 inline-block w-fit rounded-full bg-night text-white font-bold px-6 py-3 group-hover:bg-royal transition-colors">See upcoming tournaments</span>
           </Link>
@@ -116,12 +118,12 @@ export default function Home({ searchParams }: { searchParams: SP }) {
         <div className="max-w-6xl mx-auto px-5 py-28 grid gap-14 lg:grid-cols-[auto_1fr] items-center">
           <div className="hidden lg:block"><HeroCard /></div>
           <div>
-            <h2 className="font-display font-extrabold text-5xl sm:text-7xl leading-[.9]">Your numbers travel with you</h2>
+            <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Your numbers travel with you</h2>
             <p className="mt-6 text-lg text-white/65 max-w-lg leading-relaxed">Play Tuesdays in one Diamond HQ league and Sundays in another? Every season lands on the same profile, so your career line is one link away.</p>
             <div className="mt-10 glass rounded-[28px] border border-white/10 overflow-hidden">
             <div className="flex items-center justify-between px-6 py-5 border-b hairline">
               <div><p className="font-display font-extrabold text-2xl">Mike Russo #24</p><p className="text-sm text-white/50">Shortstop. Bats right.</p></div>
-              <p className="font-display font-extrabold text-5xl gold-metal">.413</p>
+              <p className="font-display font-black text-5xl gold-metal">.413</p>
             </div>
             <table className="w-full text-left tabular-nums">
               <caption className="sr-only">Example career stats</caption>
@@ -142,11 +144,11 @@ export default function Home({ searchParams }: { searchParams: SP }) {
       {/* Commissioners */}
       <section className="max-w-6xl mx-auto px-5 py-28 grid gap-10 md:grid-cols-[1.4fr_1fr] items-end">
         <div>
-          <h2 className="font-display font-extrabold text-5xl sm:text-7xl leading-[.9]">Run a league? Bring it to Diamond HQ.</h2>
+          <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Run a league? Bring it to Diamond HQ.</h2>
           <p className="mt-6 text-lg text-white/65 max-w-xl leading-relaxed">Register your league and it gets its own page at diamondhq.com/your-league in your colors, shows up in search, and keeps every player&apos;s stats for you.</p>
         </div>
         <div className="md:text-right">
-          <Link href="/leagues/new" className="inline-block rounded-full bg-gold text-night font-bold text-lg px-9 py-5 hover:bg-white transition-colors">Register your league</Link>
+          <Link href="/leagues/new" className="inline-block rounded-full bg-gold text-night font-bold text-lg px-9 py-5 shadow-[0_10px_40px_-8px_rgba(255,194,46,.6)] hover:bg-white transition-colors">Register your league</Link>
         </div>
       </section>
     </div>

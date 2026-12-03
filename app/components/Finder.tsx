@@ -22,7 +22,7 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
         <input id="find-text" value={text} onChange={(e) => setText(e.target.value)} required autoComplete="off"
           placeholder="Enter your zip code or a league name"
           className="min-w-0 flex-1 bg-transparent py-3 text-lg sm:text-xl font-semibold text-night placeholder:text-night/40 outline-none" />
-        <button className="shrink-0 rounded-full bg-gold px-5 sm:px-8 py-3.5 sm:py-4 font-display font-extrabold uppercase text-lg sm:text-xl tracking-wide text-night hover:bg-[#ffd25e] active:scale-[.98] transition">
+        <button className="shrink-0 rounded-full bg-gold px-5 sm:px-8 py-3.5 sm:py-4 font-display font-black italic uppercase text-lg sm:text-xl tracking-wide text-night hover:bg-[#ffd25e] active:scale-[.98] transition">
           <span className="hidden sm:inline">Find my league</span><span className="sm:hidden">Find</span>
         </button>
       </div>
@@ -32,7 +32,7 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
           <label htmlFor="miles" className="text-sm font-semibold text-white/60 whitespace-nowrap">Within</label>
           <input id="miles" name="miles" type="range" min={5} max={150} step={5} value={miles} disabled={!isZip}
             onChange={(e) => setMiles(Number(e.target.value))} className="range range-dark w-48 sm:w-56" style={{ ["--fill" as string]: fill }} />
-          <span className="font-display font-extrabold text-2xl gold-metal tabular-nums whitespace-nowrap w-24 pr-2 overflow-visible">{miles} mi</span>
+          <span className="font-display font-black italic text-2xl gold-metal tabular-nums whitespace-nowrap w-24 pr-2 overflow-visible">{miles} mi</span>
         </div>
         <div className="flex flex-wrap justify-center gap-2" aria-label="Show">
           {KINDS.map(([v, label]) => (

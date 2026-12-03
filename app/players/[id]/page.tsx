@@ -26,7 +26,7 @@ async function Player({ params }: { params: P }) {
   return (
     <>
       <PageHero title={p.display_name} sub={details || undefined}>
-        {p.jersey_number && <p className="font-display font-extrabold text-7xl text-gold leading-none mb-2">#{p.jersey_number}</p>}
+        {p.jersey_number && <p className="font-display font-black text-7xl text-gold leading-none mb-2">#{p.jersey_number}</p>}
       </PageHero>
       <div className="max-w-6xl mx-auto px-5 py-12 space-y-12">
         {user?.id === id && <Link href="/profile" className="inline-block rounded-full ring-2 ring-ink/15 px-5 py-2 font-semibold hover:ring-ink">Edit profile</Link>}
@@ -34,7 +34,7 @@ async function Player({ params }: { params: P }) {
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[["Career AVG", avg(total)], ["Home runs", total.home_runs], ["RBI", total.rbi], ["Games", total.games]].map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white ring-1 ring-ink/10 p-5">
-              <p className="font-display font-extrabold text-5xl text-royal leading-none">{v}</p>
+              <p className="font-display font-black text-5xl text-royal leading-none">{v}</p>
               <p className="mt-1 text-sm font-semibold text-ink/60">{k}</p>
             </div>
           ))}
