@@ -11,7 +11,7 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
   const field = "mt-2 w-full rounded-2xl bg-white/[.06] border border-white/10 px-5 py-4 text-white placeholder:text-white/30 outline-none focus:border-gold/70 focus:bg-white/[.09] transition-colors";
 
   return (
-    <form action="/#results" className="glass rounded-[28px] border border-white/10 p-6 sm:p-8 text-white">
+    <form action="/#results" className="glass rounded-[28px] border border-white/10 p-6 sm:p-7 text-white relative z-10">
       <input type="hidden" name="mode" value={mode} />
       <input type="hidden" name="kind" value={kind} />
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -24,10 +24,10 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 md:grid-cols-[1fr_1.15fr] md:items-end">
+      <div className="mt-5 grid gap-6 md:grid-cols-[1fr_1.15fr] md:items-end">
         {mode === "zip" ? (
           <label className="block"><span className="text-sm font-semibold text-white/60">Your zip code</span>
-            <input name="zip" defaultValue={initial.zip} inputMode="numeric" maxLength={5} required placeholder="19020" autoComplete="postal-code" className={`${field} font-display text-3xl font-bold tracking-wider`} /></label>
+            <input name="zip" defaultValue={initial.zip} inputMode="numeric" maxLength={5} required placeholder="19020" autoComplete="postal-code" className={`${field} font-display text-2xl font-bold tracking-wider`} /></label>
         ) : (
           <label className="block"><span className="text-sm font-semibold text-white/60">League name or town</span>
             <input name="q" defaultValue={initial.q} required placeholder="Demo League, Bensalem…" className={`${field} text-xl font-semibold`} /></label>
@@ -43,7 +43,7 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
         </div>
       </div>
 
-      <div className="mt-7 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
         <div className="flex flex-wrap gap-2" aria-label="Show">
           {KINDS.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={kind === v} onClick={() => setKind(v)}

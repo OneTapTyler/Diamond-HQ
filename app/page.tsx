@@ -33,7 +33,7 @@ async function Results({ searchParams }: { searchParams: SP }) {
   const where = byName ? `matching “${q}”` : `within ${miles} miles of ${place!.city}, ${place!.state}`;
   if (!results.length) return <Empty title={`No Diamond HQ leagues ${where} yet.`} body={byName ? "Check the spelling, or search by zip code instead." : "Slide the distance further, or bring your own league onto Diamond HQ."} cta />;
   return (
-    <div className="pt-12">
+    <div>
       <h2 className="font-display font-extrabold text-4xl text-white">{results.length} {results.length === 1 ? "league" : "leagues"} {where}</h2>
       <div className="mt-6 grid gap-4">{results.map((r) => <ResultCard key={r.id} r={r} />)}</div>
     </div>
@@ -63,25 +63,20 @@ export default function Home({ searchParams }: { searchParams: SP }) {
       <section className="relative overflow-hidden grain">
         <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_-10%,#1b3dd6_0%,#0b1550_45%,#060a1f_80%)]" aria-hidden="true" />
         <StadiumLights />
-        <div className="relative max-w-6xl mx-auto px-5 pt-36 pb-16 grid gap-14 lg:grid-cols-[1.2fr_1fr] items-center">
-          <div>
-            <h1 className="font-display font-black text-[clamp(3.8rem,9vw,8rem)] leading-[.84] metal">Where league softball lives.</h1>
-            <p className="mt-7 text-xl text-white/70 max-w-xl leading-relaxed">
-              Diamond HQ runs the rosters, box scores and standings for its member leagues, tournaments and pickup games. Find one near you, make your player profile, and every at-bat goes on your record.
+        <div className="relative max-w-6xl mx-auto px-5 pt-28 pb-20 grid gap-12 lg:grid-cols-[1fr_auto] items-center">
+          <div className="min-w-0">
+            <h1 className="font-display font-black text-[clamp(3.4rem,6.6vw,6.2rem)] leading-[.86] metal">Every at-bat counts.</h1>
+            <p className="mt-4 text-lg text-white/70 max-w-xl leading-relaxed">
+              Find a Diamond HQ league, tournament or pickup game, join with your player profile, and every hit goes on your record.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="#find" className="rounded-full bg-gold text-night font-bold px-8 py-4 shadow-[0_10px_40px_-8px_rgba(255,194,46,.6)] hover:bg-white transition-colors">Find a league</Link>
-              <Link href="/leagues/new" className="rounded-full border border-white/25 font-bold px-8 py-4 hover:border-white hover:bg-white/5 transition">Register your league</Link>
+            <div id="find" className="mt-7 scroll-mt-6">
+              <Suspense fallback={<div className="h-72 rounded-[28px] glass" />}><FinderBox searchParams={searchParams} /></Suspense>
             </div>
           </div>
-          <div className="hidden md:flex justify-center lg:justify-end"><HeroCard /></div>
+          <div className="hidden lg:block"><HeroCard /></div>
         </div>
-
-        <div id="find" className="relative max-w-6xl mx-auto px-5 pb-24 scroll-mt-6">
-          <Suspense fallback={<div className="h-72 rounded-[28px] glass" />}><FinderBox searchParams={searchParams} /></Suspense>
-          <div id="results" className="scroll-mt-6">
-            <Suspense fallback={<p className="pt-10 text-white/60">Finding leagues…</p>}><Results searchParams={searchParams} /></Suspense>
-          </div>
+        <div id="results" className="relative max-w-6xl mx-auto px-5 pb-20 empty:pb-0 scroll-mt-6">
+          <Suspense fallback={null}><Results searchParams={searchParams} /></Suspense>
         </div>
       </section>
 
