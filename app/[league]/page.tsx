@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
+import { avg, type StatLine } from "@/lib/stats";
 import { joinLeague, leaveLeague } from "../leagues/actions";
 
 type P = Promise<{ league: string }>;
+const KIND: Record<string, string> = { league: "League", tournament: "Tournament", pickup: "Pickup game" };
 
-// diamondhq.com/123 or diamondhq.com/215softball
 async function findLeague(key: string) {
   const supabase = await supabaseServer();
   const q = supabase.from("leagues").select("*");
@@ -17,104 +18,106 @@ async function findLeague(key: string) {
 
 export async function generateMetadata({ params }: { params: P }): Promise<Metadata> {
   const league = await findLeague((await params).league);
-  return { title: league ? `${league.name} · Diamond HQ` : "League not found · Diamond HQ" };
+  return { title: league ? `${league.name} | Diamond HQ` : "Not found | Diamond HQ" };
 }
 
 async function LeagueHome({ params }: { params: P }) {
-  const key = (await params).league;
-  const league = await findLeague(key);
+  const league = await findLeague((await params).league);
   if (!league) notFound();
-
   const supabase = await supabaseServer();
-  const [{ count }, { data: { user } }] = await Promise.all([
-    supabase.from("league_members").select("*", { count: "exact", head: true }).eq("league_id", league.id),
+  const [{ data: members }, { data: stats }, { data: { user } }] = await Promise.all([
+    supabase.from("league_members").select("user_id, role").eq("league_id", league.id),
+    supabase.from("player_stats").select("*").eq("league_id", league.id),
     supabase.auth.getUser(),
   ]);
-  let joined = false;
-  if (user) {
-    const { data } = await supabase.from("league_members").select("role").eq("league_id", league.id).eq("user_id", user.id).maybeSingle();
-    joined = !!data;
-  }
-
-  const color = league.primary_color || "#d9622b";
+  const ids = (members ?? []).map((m) => m.user_id);
+  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, display_name, position, jersey_number").in("id", ids) : { data: [] };
+  const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const joined = !!user && ids.includes(user.id);
+  const color = league.primary_color || "#1636d6";
   const path = `/${league.slug ?? league.id}`;
-  const initials = league.name.split(/\s+/).map((w: string) => w[0]).join("").slice(0, 3).toUpperCase();
+  const statRows = (stats ?? []) as (StatLine & { user_id: string })[];
+  const leaders = [
+    ["Batting average", [...statRows].filter((s) => s.at_bats >= 10).sort((a, b) => b.hits / b.at_bats - a.hits / a.at_bats)[0], (s: StatLine) => avg(s)],
+    ["Home runs", [...statRows].sort((a, b) => b.home_runs - a.home_runs)[0], (s: StatLine) => s.home_runs],
+    ["RBI", [...statRows].sort((a, b) => b.rbi - a.rbi)[0], (s: StatLine) => s.rbi],
+  ] as const;
+  const when = league.kind === "tournament" && league.starts_on
+    ? new Date(league.starts_on + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+    : league.game_nights;
 
   return (
-    <div style={{ ["--league" as string]: color }}>
-      <section className="text-white relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${color}, #0b1730 85%)` }}>
-        <div className="absolute -right-20 -bottom-28 size-80 rotate-45 border-[24px] border-white/10" />
-        <div className="max-w-5xl mx-auto px-4 py-14 relative">
-          <Link href="/" className="text-white/60 text-sm hover:text-white">◆ Diamond HQ · Find another league</Link>
-          <div className="mt-6 flex items-center gap-5">
-            {league.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={league.logo_url} alt="" className="size-20 rounded-2xl bg-white object-contain p-2" />
+    <>
+      <section className="relative overflow-hidden text-white" style={{ background: `linear-gradient(150deg, ${color} 10%, #0a1238 95%)` }}>
+        <span aria-hidden="true" className="absolute -right-10 bottom-[-4rem] font-display font-black text-[16rem] leading-none text-white/[.07] whitespace-nowrap">{league.name.split(" ")[0]}</span>
+        <div className="relative max-w-6xl mx-auto px-5 pt-32 pb-16">
+          <Link href="/" className="text-white/70 font-semibold hover:text-white">Diamond HQ</Link>
+          <p className="mt-6 font-semibold text-white/80">{KIND[league.kind] ?? "League"}{league.division ? `, ${league.division}` : ""}</p>
+          <h1 className="font-display font-black text-6xl sm:text-8xl leading-[.88] max-w-4xl">{league.name}</h1>
+          <p className="mt-4 text-lg text-white/75">{league.city}, {league.state}{when ? `. ${when}.` : ""}</p>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            {joined ? (
+              <form action={leaveLeague} className="flex items-center gap-4">
+                <input type="hidden" name="league_id" value={league.id} /><input type="hidden" name="path" value={path} />
+                <span className="rounded-full bg-white text-ink font-bold px-6 py-3">You&apos;re on the roster</span>
+                <button className="text-white/70 underline text-sm">Leave</button>
+              </form>
             ) : (
-              <div className="size-20 rounded-2xl bg-white grid place-items-center font-black text-2xl" style={{ color }}>{initials}</div>
+              <form action={joinLeague}>
+                <input type="hidden" name="league_id" value={league.id} /><input type="hidden" name="path" value={path} />
+                <button className="rounded-full bg-gold text-ink font-bold text-lg px-8 py-4 hover:bg-white transition-colors">
+                  {user ? "Join league" : "Create a profile to join"}
+                </button>
+              </form>
             )}
-            <div>
-              <p className="uppercase tracking-[0.2em] text-white/70 font-bold text-xs">{league.division}</p>
-              <h1 className="text-4xl sm:text-5xl font-black leading-tight">{league.name}</h1>
-              <p className="text-white/70">{league.city}, {league.state} · <span className="font-mono text-sm">diamondhq.com{path}</span></p>
-            </div>
+            <span className="font-semibold text-white/80">{ids.length} {ids.length === 1 ? "player" : "players"} on the roster</span>
           </div>
         </div>
       </section>
 
-      <nav className="bg-white border-b border-navy/10">
-        <div className="max-w-5xl mx-auto px-4 flex gap-6 text-sm font-bold overflow-x-auto">
-          {["Home", "Teams", "Schedule", "Standings", "Stats"].map((t, i) => (
-            <span key={t} className={`py-4 whitespace-nowrap ${i === 0 ? "border-b-4" : "text-navy/40"}`} style={i === 0 ? { borderColor: color } : undefined}>
-              {t}{i > 0 && <span className="ml-1 text-[10px] font-semibold">soon</span>}
-            </span>
-          ))}
+      <div className="max-w-6xl mx-auto px-5 py-14 grid gap-12 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-12">
+          <section>
+            <h2 className="font-display font-extrabold text-4xl">About</h2>
+            <p className="mt-3 text-lg text-ink/75 whitespace-pre-line leading-relaxed">{league.description || "The commissioner hasn't added a description yet."}</p>
+            {league.contact_email && <p className="mt-4">Questions? Email <a className="font-bold underline" style={{ color }} href={`mailto:${league.contact_email}`}>{league.contact_email}</a></p>}
+          </section>
+          <section>
+            <h2 className="font-display font-extrabold text-4xl">Roster</h2>
+            {ids.length ? (
+              <ul className="mt-4 divide-y divide-ink/10 rounded-2xl bg-white ring-1 ring-ink/10">
+                {ids.map((id) => { const p = byId.get(id); const role = members!.find((m) => m.user_id === id)?.role; return (
+                  <li key={id}><Link href={`/players/${id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-chalk">
+                    <span className="font-display font-black text-2xl w-10" style={{ color }}>{p?.jersey_number ? `#${p.jersey_number}` : ""}</span>
+                    <span className="font-semibold">{p?.display_name ?? "Player"}</span>
+                    <span className="ml-auto text-sm text-ink/50">{role === "commissioner" ? "Commissioner" : p?.position}</span>
+                  </Link></li>
+                ); })}
+              </ul>
+            ) : <p className="mt-3 text-ink/60">Nobody has joined yet. Be the first on the roster.</p>}
+          </section>
         </div>
-      </nav>
-
-      <div className="max-w-5xl mx-auto px-4 py-10 grid gap-6 md:grid-cols-[1fr_300px]">
-        <div className="space-y-6">
-          <div className="rounded-2xl bg-white p-6 ring-1 ring-navy/10">
-            <h2 className="font-black text-xl">About the league</h2>
-            <p className="mt-2 text-navy/80 whitespace-pre-line">{league.description || "No description yet."}</p>
-            <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
-              <div><dt className="text-navy/50 font-semibold">Game nights</dt><dd className="font-bold">{league.game_nights || "TBA"}</dd></div>
-              <div><dt className="text-navy/50 font-semibold">Location</dt><dd className="font-bold">{league.city}, {league.state} {league.zip}</dd></div>
-            </dl>
+        <aside>
+          <h2 className="font-display font-extrabold text-4xl">League leaders</h2>
+          <div className="mt-4 space-y-3">
+            {leaders.map(([title, s, fmt]) => (
+              <div key={title} className="rounded-2xl bg-ink text-white p-5">
+                <p className="text-sm font-semibold text-white/60">{title}</p>
+                {s ? (
+                  <p className="mt-1 flex items-baseline justify-between gap-3">
+                    <Link href={`/players/${s.user_id}`} className="font-semibold hover:underline">{byId.get(s.user_id)?.display_name ?? "Player"}</Link>
+                    <span className="font-display font-black text-4xl text-gold">{fmt(s)}</span>
+                  </p>
+                ) : <p className="mt-1 text-white/50">No games recorded yet</p>}
+              </div>
+            ))}
           </div>
-          {league.contact_email && (
-            <div className="rounded-2xl bg-white p-6 ring-1 ring-navy/10">
-              <h2 className="font-black text-xl">Contact the commissioner</h2>
-              <a className="mt-2 inline-block font-bold underline" style={{ color }} href={`mailto:${league.contact_email}`}>{league.contact_email}</a>
-            </div>
-          )}
-        </div>
-
-        <aside className="rounded-2xl bg-white p-6 ring-1 ring-navy/10 h-fit text-center">
-          <p className="text-5xl font-black" style={{ color }}>{count ?? 0}</p>
-          <p className="text-navy/60 text-sm">players in the league</p>
-          {joined ? (
-            <form action={leaveLeague} className="mt-5">
-              <input type="hidden" name="league_id" value={league.id} />
-              <input type="hidden" name="path" value={path} />
-              <p className="font-bold text-grass mb-3">✓ You&apos;re in this league</p>
-              <button className="text-sm text-navy/60 underline">Leave league</button>
-            </form>
-          ) : (
-            <form action={joinLeague} className="mt-5">
-              <input type="hidden" name="league_id" value={league.id} />
-              <input type="hidden" name="path" value={path} />
-              <button className="w-full rounded-full text-white py-3 font-black hover:brightness-110" style={{ background: color }}>
-                {user ? "Join this league" : "Log in to join"}
-              </button>
-            </form>
-          )}
         </aside>
       </div>
-    </div>
+    </>
   );
 }
 
 export default function LeaguePage({ params }: { params: P }) {
-  return <Suspense fallback={<p className="p-10">Loading…</p>}><LeagueHome params={params} /></Suspense>;
+  return <Suspense fallback={<div className="h-96 bg-royal" />}><LeagueHome params={params} /></Suspense>;
 }

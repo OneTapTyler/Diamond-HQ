@@ -1,54 +1,66 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/supabase";
+import PageHero from "../../components/PageHero";
 import { createLeague } from "../actions";
 
 type SP = Promise<{ error?: string }>;
-const input = "w-full rounded-xl bg-white px-4 py-3 ring-1 ring-navy/15 outline-none focus:ring-2 focus:ring-clay";
+const input = "w-full rounded-xl bg-chalk px-4 py-3.5 text-lg outline-none ring-2 ring-transparent focus:ring-royal";
+const label = "text-sm font-semibold text-ink/70";
 
 async function LeagueForm({ searchParams }: { searchParams: SP }) {
   const user = await currentUser();
-  if (!user) redirect("/login?next=/leagues/new");
+  if (!user) redirect("/login?mode=signup&next=/leagues/new");
   const { error } = await searchParams;
   return (
-    <form action={createLeague} className="rounded-2xl bg-white p-6 sm:p-8 ring-1 ring-navy/10 space-y-4">
-      {error && <p className="rounded-xl bg-red-50 text-red-700 px-4 py-3">{error}</p>}
-      <label className="block"><span className="font-semibold text-sm">League name</span>
-        <input name="name" required className={input} placeholder="e.g. 215 Softball" /></label>
-      <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
-        <label className="block"><span className="font-semibold text-sm">Your league&apos;s web address</span>
-          <div className="flex items-center rounded-xl bg-white ring-1 ring-navy/15 focus-within:ring-2 focus-within:ring-clay">
-            <span className="pl-4 text-navy/50 font-mono text-sm">diamondhq.com/</span>
-            <input name="slug" required pattern="[a-zA-Z0-9-]{3,40}" className="flex-1 bg-transparent py-3 pr-4 outline-none font-mono" placeholder="215softball" />
-          </div></label>
-        <label className="block"><span className="font-semibold text-sm">League color</span>
-          <input name="primary_color" type="color" defaultValue="#d9622b" className="h-[50px] w-full rounded-xl ring-1 ring-navy/15 bg-white px-1" /></label>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block"><span className="font-semibold text-sm">Zip code where you play</span>
-          <input name="zip" required inputMode="numeric" maxLength={5} className={input} placeholder="19148" /></label>
-        <label className="block"><span className="font-semibold text-sm">Game nights</span>
+    <form action={createLeague} className="max-w-2xl mx-auto px-5 -mt-8 pb-24 relative">
+      <div className="rounded-3xl bg-white p-7 shadow-[0_25px_60px_-20px_rgba(10,18,56,.4)] grid gap-5 sm:grid-cols-2">
+        {error && <p className="sm:col-span-2 rounded-xl bg-cardinal/10 text-cardinal font-semibold px-4 py-3">{error}</p>}
+        <fieldset className="sm:col-span-2">
+          <legend className={label}>What are you listing?</legend>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {[["league", "League"], ["tournament", "Tournament"], ["pickup", "Pickup game"]].map(([v, t], i) => (
+              <label key={v} className="cursor-pointer">
+                <input type="radio" name="kind" value={v} defaultChecked={i === 0} className="peer sr-only" />
+                <span className="block text-center rounded-xl ring-2 ring-ink/10 py-3 font-bold peer-checked:bg-ink peer-checked:text-white peer-checked:ring-ink peer-focus-visible:ring-gold">{t}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="block sm:col-span-2"><span className={label}>Name</span>
+          <input name="name" required className={input} placeholder="Neshaminy Valley League" /></label>
+        <label className="block sm:col-span-2"><span className={label}>Your page address</span>
+          <span className="mt-0 flex items-center rounded-xl bg-chalk ring-2 ring-transparent focus-within:ring-royal">
+            <span className="pl-4 text-ink/50 font-semibold">diamondhq.com/</span>
+            <input name="slug" required pattern="[a-zA-Z0-9\-]{3,40}" className="flex-1 bg-transparent py-3.5 pr-4 text-lg outline-none" placeholder="neshaminy" />
+          </span></label>
+        <label className="block"><span className={label}>Zip code where you play</span>
+          <input name="zip" required inputMode="numeric" maxLength={5} className={input} placeholder="19020" /></label>
+        <label className="block"><span className={label}>Team color</span>
+          <input name="primary_color" type="color" defaultValue="#1636d6" className="mt-0 h-[56px] w-full rounded-xl bg-chalk px-2" /></label>
+        <label className="block"><span className={label}>Game days</span>
           <input name="game_nights" className={input} placeholder="Tue & Thu" /></label>
+        <label className="block"><span className={label}>Start date (tournaments)</span>
+          <input name="starts_on" type="date" className={input} /></label>
+        <label className="block sm:col-span-2"><span className={label}>Division</span>
+          <select name="division" className={input} defaultValue="Men's Slowpitch">
+            <option>Men&apos;s Slowpitch</option><option>Men&apos;s Fastpitch</option><option>Men&apos;s Modified</option><option>Men&apos;s 40+</option><option>Men&apos;s 50+</option><option>Open</option>
+          </select></label>
+        <label className="block sm:col-span-2"><span className={label}>About it</span>
+          <textarea name="description" rows={3} className={input} placeholder="Number of teams, skill level, fields, fees" /></label>
+        <label className="block sm:col-span-2"><span className={label}>Contact email</span>
+          <input name="contact_email" type="email" defaultValue={user.email ?? ""} className={input} /></label>
+        <button className="sm:col-span-2 rounded-full bg-cardinal text-white py-4 text-lg font-bold hover:bg-[#c81d2e]">Publish my page</button>
       </div>
-      <label className="block"><span className="font-semibold text-sm">Division</span>
-        <select name="division" className={input} defaultValue="Men's Slowpitch">
-          <option>Men&apos;s Slowpitch</option><option>Men&apos;s Fastpitch</option><option>Men&apos;s Modified</option><option>Men&apos;s 40+</option>
-        </select></label>
-      <label className="block"><span className="font-semibold text-sm">About your league</span>
-        <textarea name="description" rows={3} className={input} placeholder="Number of teams, skill level, fields, fees…" /></label>
-      <label className="block"><span className="font-semibold text-sm">Contact email</span>
-        <input name="contact_email" type="email" defaultValue={user.email ?? ""} className={input} /></label>
-      <button className="w-full rounded-full bg-clay text-white py-4 text-lg font-black">Put my league on Diamond HQ</button>
     </form>
   );
 }
 
 export default function NewLeague({ searchParams }: { searchParams: SP }) {
   return (
-    <div className="max-w-2xl mx-auto px-4 py-14">
-      <h1 className="text-4xl font-black">Sign up your league</h1>
-      <p className="mt-2 mb-8 text-navy/70">Players searching near your zip code will find you and can join right away.</p>
+    <>
+      <PageHero title="List your league" sub="Leagues, tournaments and pickup games are free to list. Players nearby will find you in search." />
       <Suspense fallback={null}><LeagueForm searchParams={searchParams} /></Suspense>
-    </div>
+    </>
   );
 }

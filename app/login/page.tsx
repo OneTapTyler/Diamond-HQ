@@ -1,42 +1,39 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import PageHero from "../components/PageHero";
 import { signIn, signUp } from "./actions";
 
-type SP = Promise<{ error?: string; message?: string; next?: string }>;
+type SP = Promise<{ error?: string; message?: string; next?: string; mode?: string }>;
+const input = "w-full rounded-xl bg-chalk px-4 py-3.5 text-lg outline-none ring-2 ring-transparent focus:ring-royal";
 
-const input = "w-full rounded-xl bg-white px-4 py-3 ring-1 ring-navy/15 outline-none focus:ring-2 focus:ring-clay";
-
-async function LoginForms({ searchParams }: { searchParams: SP }) {
-  const { error, message, next = "/" } = await searchParams;
+async function Forms({ searchParams }: { searchParams: SP }) {
+  const { error, message, next = "/", mode = "signin" } = await searchParams;
+  const signup = mode === "signup";
   return (
-    <>
-      {error && <p className="mb-6 rounded-xl bg-red-50 text-red-700 px-4 py-3">{error}</p>}
-      {message && <p className="mb-6 rounded-xl bg-grass/10 text-grass px-4 py-3">{message}</p>}
-      <div className="grid gap-6 sm:grid-cols-2">
-        <form action={signIn} className="rounded-2xl bg-white p-6 ring-1 ring-navy/10 space-y-3">
-          <h2 className="text-xl font-black">Log in</h2>
-          <input type="hidden" name="next" value={next} />
-          <input name="email" type="email" required placeholder="Email" className={input} />
-          <input name="password" type="password" required placeholder="Password" className={input} />
-          <button className="w-full rounded-full bg-navy text-chalk py-3 font-bold">Log in</button>
-        </form>
-        <form action={signUp} className="rounded-2xl bg-white p-6 ring-1 ring-navy/10 space-y-3">
-          <h2 className="text-xl font-black">Create an account</h2>
-          <input type="hidden" name="next" value={next} />
-          <input name="name" required placeholder="Your name" className={input} />
-          <input name="email" type="email" required placeholder="Email" className={input} />
-          <input name="password" type="password" required minLength={6} placeholder="Password (6+ characters)" className={input} />
-          <button className="w-full rounded-full bg-clay text-white py-3 font-bold">Sign up</button>
-        </form>
-      </div>
-    </>
+    <div className="max-w-md mx-auto px-5 -mt-8 pb-24 relative">
+      <form action={signup ? signUp : signIn} className="rounded-3xl bg-white p-7 shadow-[0_25px_60px_-20px_rgba(10,18,56,.4)] space-y-4">
+        {error && <p className="rounded-xl bg-cardinal/10 text-cardinal font-semibold px-4 py-3">{error}</p>}
+        {message && <p className="rounded-xl bg-royal/10 text-royal font-semibold px-4 py-3">{message}</p>}
+        <input type="hidden" name="next" value={next} />
+        <label className="block"><span className="text-sm font-semibold text-ink/70">Email</span>
+          <input name="email" type="email" required autoComplete="email" className={input} /></label>
+        <label className="block"><span className="text-sm font-semibold text-ink/70">Password</span>
+          <input name="password" type="password" required minLength={6} autoComplete={signup ? "new-password" : "current-password"} className={input} /></label>
+        <button className="w-full rounded-full bg-cardinal text-white py-4 text-lg font-bold hover:bg-[#c81d2e]">{signup ? "Create account" : "Sign in"}</button>
+        <p className="text-center text-sm text-ink/60">
+          {signup ? "Already have a profile? " : "New to Diamond HQ? "}
+          <Link className="font-bold text-royal underline" href={`/login?mode=${signup ? "signin" : "signup"}&next=${encodeURIComponent(next)}`}>{signup ? "Sign in" : "Create a profile"}</Link>
+        </p>
+      </form>
+    </div>
   );
 }
 
 export default function LoginPage({ searchParams }: { searchParams: SP }) {
   return (
-    <div className="max-w-3xl mx-auto px-4 py-14">
-      <h1 className="text-4xl font-black mb-8">Welcome to Diamond HQ</h1>
-      <Suspense fallback={null}><LoginForms searchParams={searchParams} /></Suspense>
-    </div>
+    <>
+      <PageHero title="Step up to the plate" sub="Sign in or create your player profile. You need one to join a league, and it's where your stats live." />
+      <Suspense fallback={null}><Forms searchParams={searchParams} /></Suspense>
+    </>
   );
 }

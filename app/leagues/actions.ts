@@ -9,7 +9,7 @@ const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new"]);
 export async function createLeague(formData: FormData) {
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/leagues/new");
+  if (!user) redirect("/login?mode=signup&next=/leagues/new");
 
   const place = lookupZip(String(formData.get("zip") || ""));
   if (!place) redirect(`/leagues/new?error=${encodeURIComponent("That zip code wasn't found.")}`);
@@ -25,6 +25,8 @@ export async function createLeague(formData: FormData) {
     latitude: place.latitude, longitude: place.longitude,
     game_nights: String(formData.get("game_nights") || "") || null,
     division: String(formData.get("division") || "Men's Slowpitch"),
+    kind: ["league", "tournament", "pickup"].includes(String(formData.get("kind"))) ? String(formData.get("kind")) : "league",
+    starts_on: String(formData.get("starts_on") || "") || null,
     description: String(formData.get("description") || "") || null,
     contact_email: String(formData.get("contact_email") || user.email || ""),
     created_by: user.id,
@@ -34,8 +36,9 @@ export async function createLeague(formData: FormData) {
     redirect(`/leagues/new?error=${encodeURIComponent(msg)}`);
   }
 
-  // The commissioner is automatically the first member
-  await supabase.from("league_members").insert({ league_id: data.id, user_id: user.id, role: "commissioner" });
+  // The commissioner joins automatically once they have a profile
+  const { data: profile } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
+  if (profile) await supabase.from("league_members").insert({ league_id: data.id, user_id: user.id, role: "commissioner" });
   redirect(`/${slug ?? data.id}`);
 }
 
@@ -44,7 +47,9 @@ export async function joinLeague(formData: FormData) {
   const path = String(formData.get("path") || "/");
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
+  if (!user) redirect(`/login?mode=signup&next=${encodeURIComponent(path)}`);
+  const { data: profile } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
+  if (!profile) redirect(`/profile?next=${encodeURIComponent(path)}`);
   await supabase.from("league_members").insert({ league_id: id, user_id: user.id });
   revalidatePath(path);
 }
