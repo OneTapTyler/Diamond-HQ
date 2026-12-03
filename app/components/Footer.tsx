@@ -3,8 +3,8 @@ import Logo from "./Logo";
 
 export default function Footer() {
   return (
-    <footer className="bg-ink text-white/60">
-      <div className="seam" />
+    <footer className="bg-night text-white/60 border-t border-white/10">
+      
       <div className="max-w-6xl mx-auto px-5 py-12 flex flex-col md:flex-row gap-8 justify-between">
         <div className="max-w-xs">
           <Logo />
@@ -12,7 +12,7 @@ export default function Footer() {
         </div>
         <div className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm">
           <Link href="/#find" className="hover:text-white">Find a league</Link>
-          <Link href="/leagues/new" className="hover:text-white">List your league</Link>
+          <Link href="/leagues/new" className="hover:text-white">Register your league</Link>
           <Link href="/?kind=tournament#find" className="hover:text-white">Tournaments</Link>
           <Link href="/login?mode=signup" className="hover:text-white">Create a profile</Link>
           <Link href="/?kind=pickup#find" className="hover:text-white">Pickup games</Link>

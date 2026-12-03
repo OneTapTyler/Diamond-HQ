@@ -50,7 +50,7 @@ async function LeagueForm({ searchParams }: { searchParams: SP }) {
           <textarea name="description" rows={3} className={input} placeholder="Number of teams, skill level, fields, fees" /></label>
         <label className="block sm:col-span-2"><span className={label}>Contact email</span>
           <input name="contact_email" type="email" defaultValue={user.email ?? ""} className={input} /></label>
-        <button className="sm:col-span-2 rounded-full bg-cardinal text-white py-4 text-lg font-bold hover:bg-[#c81d2e]">Publish my page</button>
+        <button className="sm:col-span-2 rounded-full bg-cardinal text-white py-4 text-lg font-bold hover:bg-[#c81d2e]">Register my league</button>
       </div>
     </form>
   );
@@ -59,7 +59,7 @@ async function LeagueForm({ searchParams }: { searchParams: SP }) {
 export default function NewLeague({ searchParams }: { searchParams: SP }) {
   return (
     <>
-      <PageHero title="List your league" sub="Leagues, tournaments and pickup games are free to list. Players nearby will find you in search." />
+      <PageHero title="Register your league" sub="Bring your league, tournament or pickup game onto Diamond HQ. Once it is registered, players nearby can find it and join." />
       <Suspense fallback={null}><LeagueForm searchParams={searchParams} /></Suspense>
     </>
   );
