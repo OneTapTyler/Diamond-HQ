@@ -18,7 +18,6 @@ export default async function Nav() {
         <nav className="flex items-center gap-1 sm:gap-6 text-sm font-semibold text-white/85">
           <Link href="/#find" className="hidden md:inline hover:text-white">Find a league</Link>
           <Link href="/?kind=tournament#find" className="hidden md:inline hover:text-white">Tournaments</Link>
-          <Link href="/?kind=pickup#find" className="hidden md:inline hover:text-white">Pickup games</Link>
           {user ? (
             <>
               <Link href={name ? `/players/${user.id}` : "/profile"} className="rounded-full bg-white/10 px-4 py-2 hover:bg-white/20">{name ?? "Finish your profile"}</Link>

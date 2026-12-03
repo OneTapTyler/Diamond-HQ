@@ -52,11 +52,6 @@ function Empty({ title, body, cta }: { title: string; body: string; cta?: boolea
   );
 }
 
-const FORMATS = [
-  { kind: "league", title: "Leagues", body: "Full seasons on weeknights and weekends. Rosters, box scores, standings and leaders, all kept for you.", tone: "from-[#2f5bff] to-[#0e1f7a]", text: "text-white" },
-  { kind: "tournament", title: "Tournaments", body: "Weekend brackets with rings on the line. Register a team, follow the bracket, see who took it home.", tone: "from-[#ffd75e] to-[#c98a00]", text: "text-night" },
-  { kind: "pickup", title: "Pickup games", body: "No team needed. Sign up for an open game, show up with a glove, get picked on the field.", tone: "from-[#ff4a5a] to-[#9e1020]", text: "text-white" },
-];
 
 export default function Home({ searchParams }: { searchParams: SP }) {
   return (
@@ -69,7 +64,7 @@ export default function Home({ searchParams }: { searchParams: SP }) {
         <div className="relative max-w-6xl mx-auto px-5 pt-32 pb-20 min-h-[92vh] flex flex-col items-center justify-center text-center">
           <h1><span className="sr-only">Diamond HQ</span><Crest height={300} priority className="w-auto h-[200px] sm:h-[280px] lg:h-[300px] drop-shadow-[0_20px_60px_rgba(255,194,46,.35)]" /></h1>
           <p className="mt-4 font-display font-extrabold italic text-2xl sm:text-3xl text-white/85 -skew-x-6">Every at-bat counts.</p>
-          <p className="mt-4 text-lg text-white/60 max-w-xl">Find a Diamond HQ league, tournament or pickup game, join with your player profile, and every hit goes on your record.</p>
+          <p className="mt-4 text-lg text-white/60 max-w-xl">Join a softball league near you. Make your player profile once, and every hit goes on your record.</p>
           <div id="find" className="mt-10 w-full scroll-mt-24">
             <Suspense fallback={<div className="h-20 max-w-3xl mx-auto rounded-full bg-white/10" />}><FinderBox searchParams={searchParams} /></Suspense>
           </div>
@@ -101,18 +96,21 @@ export default function Home({ searchParams }: { searchParams: SP }) {
 
       {/* Formats */}
       <section className="max-w-6xl mx-auto px-5 pb-28">
-        <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Three ways to play</h2>
-        <div className="mt-12 grid gap-5 lg:grid-cols-3">
-          {FORMATS.map((f) => (
-            <Link key={f.kind} href={`/?kind=${f.kind}#find`}
-              className={`group relative overflow-hidden rounded-[28px] bg-gradient-to-br ${f.tone} ${f.text} p-8 min-h-[340px] flex flex-col justify-end`}>
-              <span aria-hidden="true" className="absolute -right-6 -top-10 font-display font-black text-[11rem] leading-none opacity-15 group-hover:opacity-25 transition-opacity">{f.title[0]}</span>
-              <h3 className="relative font-display font-black text-6xl leading-none">{f.title}</h3>
-              <p className="relative mt-4 text-lg opacity-85">{f.body}</p>
-              <span className="relative mt-6 font-bold underline decoration-2 underline-offset-4 group-hover:decoration-4">Browse {f.title.toLowerCase()}</span>
-            </Link>
-          ))}
+        <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Leagues and tournaments</h2>
+        <div className="mt-12 grid gap-5 lg:grid-cols-[1fr_1.35fr]">
+          <Link href="/?kind=league#find" className="group relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#2f5bff] to-[#0e1f7a] p-8 min-h-[380px] flex flex-col justify-end">
+            <h3 className="relative font-display font-black italic text-6xl leading-none">Leagues</h3>
+            <p className="relative mt-4 text-lg text-white/80">Full seasons on weeknights and weekends. Rosters, box scores, standings and leaders, all kept for you.</p>
+            <span className="relative mt-6 font-bold underline decoration-2 underline-offset-4 group-hover:decoration-4">Browse leagues</span>
+          </Link>
+          <Link href="/?kind=tournament#find" className="group relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#ffe08a] via-[#ffc22e] to-[#b97c00] text-night p-8 sm:p-10 min-h-[380px] flex flex-col justify-end">
+            <Crest height={260} className="absolute -right-6 -top-6 w-auto h-[260px] opacity-25 rotate-12 group-hover:opacity-35 transition-opacity" />
+            <h3 className="relative font-display font-black italic text-7xl sm:text-8xl leading-[.85]">Tournaments</h3>
+            <p className="relative mt-4 text-lg max-w-md">Weekend brackets with rings on the line. Register your team, follow the bracket live, and see who takes home the hardware.</p>
+            <span className="relative mt-6 inline-block w-fit rounded-full bg-night text-white font-bold px-6 py-3 group-hover:bg-royal transition-colors">See upcoming tournaments</span>
+          </Link>
         </div>
+        <p className="mt-6 text-white/60">Just want to play? <Link href="/?kind=pickup#find" className="font-semibold text-white underline underline-offset-4 hover:text-gold">Find a pickup game</Link>.</p>
       </section>
 
       {/* Stats */}
