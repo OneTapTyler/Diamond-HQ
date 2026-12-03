@@ -6,7 +6,7 @@ import Finder from "./components/Finder";
 import HeroCard from "./components/HeroCard";
 import StadiumLights from "./components/StadiumLights";
 import FieldArt from "./components/FieldArt";
-import { LogoMark, Wordmark } from "./components/Logo";
+import { Crest } from "./components/Logo";
 import ResultCard, { type SearchResult } from "./components/ResultCard";
 
 type SP = Promise<{ mode?: string; zip?: string; q?: string; miles?: string; kind?: string }>;
@@ -67,9 +67,8 @@ export default function Home({ searchParams }: { searchParams: SP }) {
         <StadiumLights />
         <FieldArt />
         <div className="relative max-w-6xl mx-auto px-5 pt-32 pb-20 min-h-[92vh] flex flex-col items-center justify-center text-center">
-          <LogoMark size={120} className="drop-shadow-[0_10px_30px_rgba(255,194,46,.35)]" />
-          <h1 className="mt-4"><Wordmark className="text-[clamp(4rem,12vw,10rem)] metal pr-3" /></h1>
-          <p className="mt-2 font-display font-extrabold italic text-2xl sm:text-3xl text-white/85 -skew-x-6">Every at-bat counts.</p>
+          <h1><span className="sr-only">Diamond HQ</span><Crest height={300} priority className="w-auto h-[200px] sm:h-[280px] lg:h-[300px] drop-shadow-[0_20px_60px_rgba(255,194,46,.35)]" /></h1>
+          <p className="mt-4 font-display font-extrabold italic text-2xl sm:text-3xl text-white/85 -skew-x-6">Every at-bat counts.</p>
           <p className="mt-4 text-lg text-white/60 max-w-xl">Find a Diamond HQ league, tournament or pickup game, join with your player profile, and every hit goes on your record.</p>
           <div id="find" className="mt-10 w-full scroll-mt-24">
             <Suspense fallback={<div className="h-20 max-w-3xl mx-auto rounded-full bg-white/10" />}><FinderBox searchParams={searchParams} /></Suspense>

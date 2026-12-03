@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-const KINDS = [["", "Everything"], ["league", "Leagues"], ["tournament", "Tournaments"], ["pickup", "Pickup games"]] as const;
+const KINDS = [["", "All"], ["league", "Leagues"], ["tournament", "Tournaments"], ["pickup", "Pickup"]] as const;
 
 // One search bar: five digits searches by zip and distance, anything else searches by league name or town.
 export default function Finder({ initial }: { initial: { mode: string; zip: string; q: string; miles: number; kind: string } }) {
@@ -32,7 +32,7 @@ export default function Finder({ initial }: { initial: { mode: string; zip: stri
           <label htmlFor="miles" className="text-sm font-semibold text-white/60 whitespace-nowrap">Within</label>
           <input id="miles" name="miles" type="range" min={5} max={150} step={5} value={miles} disabled={!isZip}
             onChange={(e) => setMiles(Number(e.target.value))} className="range range-dark w-48 sm:w-56" style={{ ["--fill" as string]: fill }} />
-          <span className="font-display font-black italic text-2xl gold-metal tabular-nums whitespace-nowrap w-24">{miles} mi</span>
+          <span className="font-display font-black italic text-2xl gold-metal tabular-nums whitespace-nowrap w-24 pr-2 overflow-visible">{miles} mi</span>
         </div>
         <div className="flex flex-wrap justify-center gap-2" aria-label="Show">
           {KINDS.map(([v, label]) => (

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Logo from "./Logo";
+import { Crest } from "./Logo";
 
 export default function Footer() {
   return (
@@ -7,7 +7,7 @@ export default function Footer() {
       
       <div className="max-w-6xl mx-auto px-5 py-12 flex flex-col md:flex-row gap-8 justify-between">
         <div className="max-w-xs">
-          <Logo />
+          <Crest height={110} />
           <p className="mt-3 text-sm">The home for men&apos;s softball leagues, tournaments and pickup games.</p>
         </div>
         <div className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm">
