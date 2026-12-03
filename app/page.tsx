@@ -5,6 +5,8 @@ import { lookupZip } from "@/lib/geo";
 import Finder from "./components/Finder";
 import HeroCard from "./components/HeroCard";
 import StadiumLights from "./components/StadiumLights";
+import FieldArt from "./components/FieldArt";
+import { LogoMark, Wordmark } from "./components/Logo";
 import ResultCard, { type SearchResult } from "./components/ResultCard";
 
 type SP = Promise<{ mode?: string; zip?: string; q?: string; miles?: string; kind?: string }>;
@@ -61,21 +63,19 @@ export default function Home({ searchParams }: { searchParams: SP }) {
     <div className="bg-night text-white">
       {/* Hero: night game under the lights */}
       <section className="relative overflow-hidden grain">
-        <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_-10%,#1b3dd6_0%,#0b1550_45%,#060a1f_80%)]" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_0%,#1b3dd6_0%,#0b1550_45%,#060a1f_85%)]" aria-hidden="true" />
         <StadiumLights />
-        <div className="relative max-w-6xl mx-auto px-5 pt-28 pb-20 grid gap-12 lg:grid-cols-[1fr_auto] items-center">
-          <div className="min-w-0">
-            <h1 className="font-display font-black text-[clamp(3.4rem,6.6vw,6.2rem)] leading-[.86] metal">Every at-bat counts.</h1>
-            <p className="mt-4 text-lg text-white/70 max-w-xl leading-relaxed">
-              Find a Diamond HQ league, tournament or pickup game, join with your player profile, and every hit goes on your record.
-            </p>
-            <div id="find" className="mt-7 scroll-mt-6">
-              <Suspense fallback={<div className="h-72 rounded-[28px] glass" />}><FinderBox searchParams={searchParams} /></Suspense>
-            </div>
+        <FieldArt />
+        <div className="relative max-w-6xl mx-auto px-5 pt-32 pb-20 min-h-[92vh] flex flex-col items-center justify-center text-center">
+          <LogoMark size={120} className="drop-shadow-[0_10px_30px_rgba(255,194,46,.35)]" />
+          <h1 className="mt-4"><Wordmark className="text-[clamp(4rem,12vw,10rem)] metal pr-3" /></h1>
+          <p className="mt-2 font-display font-extrabold italic text-2xl sm:text-3xl text-white/85 -skew-x-6">Every at-bat counts.</p>
+          <p className="mt-4 text-lg text-white/60 max-w-xl">Find a Diamond HQ league, tournament or pickup game, join with your player profile, and every hit goes on your record.</p>
+          <div id="find" className="mt-10 w-full scroll-mt-24">
+            <Suspense fallback={<div className="h-20 max-w-3xl mx-auto rounded-full bg-white/10" />}><FinderBox searchParams={searchParams} /></Suspense>
           </div>
-          <div className="hidden lg:block"><HeroCard /></div>
         </div>
-        <div id="results" className="relative max-w-6xl mx-auto px-5 pb-20 empty:pb-0 scroll-mt-6">
+        <div id="results" className="relative max-w-6xl mx-auto px-5 pb-20 empty:pb-0 scroll-mt-24">
           <Suspense fallback={null}><Results searchParams={searchParams} /></Suspense>
         </div>
       </section>
@@ -83,7 +83,7 @@ export default function Home({ searchParams }: { searchParams: SP }) {
       {/* How it works: a real sequence */}
       <section className="border-t hairline">
         <div className="max-w-6xl mx-auto px-5 py-28">
-          <h2 className="font-display font-black text-5xl sm:text-7xl leading-[.9] max-w-3xl">From the couch to the lineup card in three steps</h2>
+          <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9] max-w-3xl">From the couch to the lineup card in three steps</h2>
           <ol className="mt-16 grid gap-12 md:grid-cols-3">
             {[
               ["Find your league", "Search by zip code or name. Slide the distance to see what's close, or what's worth the drive."],
@@ -102,7 +102,7 @@ export default function Home({ searchParams }: { searchParams: SP }) {
 
       {/* Formats */}
       <section className="max-w-6xl mx-auto px-5 pb-28">
-        <h2 className="font-display font-black text-5xl sm:text-7xl leading-[.9]">Three ways to play</h2>
+        <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Three ways to play</h2>
         <div className="mt-12 grid gap-5 lg:grid-cols-3">
           {FORMATS.map((f) => (
             <Link key={f.kind} href={`/?kind=${f.kind}#find`}
@@ -118,13 +118,12 @@ export default function Home({ searchParams }: { searchParams: SP }) {
 
       {/* Stats */}
       <section className="relative overflow-hidden border-y hairline bg-[radial-gradient(70%_80%_at_100%_50%,rgba(22,54,214,.35),transparent)]">
-        <div className="max-w-6xl mx-auto px-5 py-28 grid gap-14 lg:grid-cols-[1fr_1.15fr] items-center">
+        <div className="max-w-6xl mx-auto px-5 py-28 grid gap-14 lg:grid-cols-[auto_1fr] items-center">
+          <div className="hidden lg:block"><HeroCard /></div>
           <div>
-            <h2 className="font-display font-black text-5xl sm:text-7xl leading-[.9]">Your numbers travel with you</h2>
+            <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Your numbers travel with you</h2>
             <p className="mt-6 text-lg text-white/65 max-w-lg leading-relaxed">Play Tuesdays in one Diamond HQ league and Sundays in another? Every season lands on the same profile, so your career line is one link away.</p>
-            <Link href="/login?mode=signup" className="mt-9 inline-block rounded-full bg-white text-night font-bold px-8 py-4 hover:bg-gold transition-colors">Create your profile</Link>
-          </div>
-          <div className="glass rounded-[28px] border border-white/10 overflow-hidden">
+            <div className="mt-10 glass rounded-[28px] border border-white/10 overflow-hidden">
             <div className="flex items-center justify-between px-6 py-5 border-b hairline">
               <div><p className="font-display font-extrabold text-2xl">Mike Russo #24</p><p className="text-sm text-white/50">Shortstop. Bats right.</p></div>
               <p className="font-display font-black text-5xl gold-metal">.413</p>
@@ -139,6 +138,8 @@ export default function Home({ searchParams }: { searchParams: SP }) {
                 <tr className="border-t hairline font-bold bg-white/[.04]"><td className="px-6 py-4">Career</td><td className="px-6 py-4 text-white/60">3 seasons</td><td className="px-6 py-4">52</td><td className="px-6 py-4 text-gold">.413</td><td className="px-6 py-4">27</td><td className="px-6 py-4">100</td></tr>
               </tbody>
             </table>
+            </div>
+            <Link href="/login?mode=signup" className="mt-9 inline-block rounded-full bg-white text-night font-bold px-8 py-4 hover:bg-gold transition-colors">Create your profile</Link>
           </div>
         </div>
       </section>
@@ -146,7 +147,7 @@ export default function Home({ searchParams }: { searchParams: SP }) {
       {/* Commissioners */}
       <section className="max-w-6xl mx-auto px-5 py-28 grid gap-10 md:grid-cols-[1.4fr_1fr] items-end">
         <div>
-          <h2 className="font-display font-black text-5xl sm:text-7xl leading-[.9]">Run a league? Bring it to Diamond HQ.</h2>
+          <h2 className="font-display font-black italic text-5xl sm:text-7xl leading-[.9]">Run a league? Bring it to Diamond HQ.</h2>
           <p className="mt-6 text-lg text-white/65 max-w-xl leading-relaxed">Register your league and it gets its own page at diamondhq.com/your-league in your colors, shows up in search, and keeps every player&apos;s stats for you.</p>
         </div>
         <div className="md:text-right">

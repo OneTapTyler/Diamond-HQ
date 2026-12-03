@@ -3,54 +3,43 @@ import { useState } from "react";
 
 const KINDS = [["", "Everything"], ["league", "Leagues"], ["tournament", "Tournaments"], ["pickup", "Pickup games"]] as const;
 
+// One search bar: five digits searches by zip and distance, anything else searches by league name or town.
 export default function Finder({ initial }: { initial: { mode: string; zip: string; q: string; miles: number; kind: string } }) {
-  const [mode, setMode] = useState(initial.mode === "name" ? "name" : "zip");
+  const [text, setText] = useState(initial.mode === "name" ? initial.q : initial.zip);
   const [miles, setMiles] = useState(initial.miles);
   const [kind, setKind] = useState(initial.kind);
+  const isZip = /^\d{0,5}$/.test(text.trim());
   const fill = `${((miles - 5) / (150 - 5)) * 100}%`;
-  const field = "mt-2 w-full rounded-2xl bg-white/[.06] border border-white/10 px-5 py-4 text-white placeholder:text-white/30 outline-none focus:border-gold/70 focus:bg-white/[.09] transition-colors";
 
   return (
-    <form action="/#results" className="glass rounded-[28px] border border-white/10 p-6 sm:p-7 text-white relative z-10">
-      <input type="hidden" name="mode" value={mode} />
+    <form action="/#results" className="w-full max-w-3xl mx-auto">
+      <input type="hidden" name="mode" value={isZip ? "zip" : "name"} />
+      <input type="hidden" name={isZip ? "zip" : "q"} value={text.trim()} />
       <input type="hidden" name="kind" value={kind} />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="font-display font-extrabold text-3xl sm:text-4xl">Find my league</h2>
-        <div role="tablist" aria-label="Search by" className="inline-flex rounded-full border border-white/10 bg-black/20 p-1 text-sm font-semibold">
-          {[["zip", "Zip code"], ["name", "League name"]].map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={mode === v} onClick={() => setMode(v)}
-              className={`rounded-full px-4 py-2 transition-colors ${mode === v ? "bg-white text-night" : "text-white/60 hover:text-white"}`}>{label}</button>
-          ))}
-        </div>
+      <div className="flex items-center gap-2 rounded-full bg-white p-2 pl-6 shadow-[0_0_0_6px_rgba(255,255,255,.06),0_30px_80px_-20px_rgba(22,54,214,.8)]">
+        <svg className="size-6 shrink-0 text-royal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+        <label htmlFor="find-text" className="sr-only">Zip code or league name</label>
+        <input id="find-text" value={text} onChange={(e) => setText(e.target.value)} required autoComplete="off"
+          placeholder="Enter your zip code or a league name"
+          className="min-w-0 flex-1 bg-transparent py-3 text-lg sm:text-xl font-semibold text-night placeholder:text-night/40 outline-none" />
+        <button className="shrink-0 rounded-full bg-gold px-5 sm:px-8 py-3.5 sm:py-4 font-display font-black italic uppercase text-lg sm:text-xl tracking-wide text-night hover:bg-[#ffd25e] active:scale-[.98] transition">
+          <span className="hidden sm:inline">Find my league</span><span className="sm:hidden">Find</span>
+        </button>
       </div>
 
-      <div className="mt-5 grid gap-6 md:grid-cols-[1fr_1.15fr] md:items-end">
-        {mode === "zip" ? (
-          <label className="block"><span className="text-sm font-semibold text-white/60">Your zip code</span>
-            <input name="zip" defaultValue={initial.zip} inputMode="numeric" maxLength={5} required placeholder="19020" autoComplete="postal-code" className={`${field} font-display text-2xl font-bold tracking-wider`} /></label>
-        ) : (
-          <label className="block"><span className="text-sm font-semibold text-white/60">League name or town</span>
-            <input name="q" defaultValue={initial.q} required placeholder="Demo League, Bensalem…" className={`${field} text-xl font-semibold`} /></label>
-        )}
-        <div className={mode === "zip" ? "" : "opacity-30 pointer-events-none"} aria-hidden={mode !== "zip"}>
-          <div className="flex items-baseline justify-between">
-            <label htmlFor="miles" className="text-sm font-semibold text-white/60">How far will you drive?</label>
-            <span className="font-display font-extrabold text-4xl gold-metal tabular-nums">{miles} mi</span>
-          </div>
-          <input id="miles" name="miles" type="range" min={5} max={150} step={5} value={miles}
-            onChange={(e) => setMiles(Number(e.target.value))} className="range range-dark mt-3" style={{ ["--fill" as string]: fill }} />
-          <div className="mt-1.5 flex justify-between text-xs text-white/35 font-semibold"><span>5 mi</span><span>150 mi</span></div>
+      <div className="mt-6 flex flex-col md:flex-row items-center justify-center gap-x-8 gap-y-5">
+        <div className={`flex items-center gap-4 transition-opacity ${isZip ? "" : "opacity-30"}`}>
+          <label htmlFor="miles" className="text-sm font-semibold text-white/60 whitespace-nowrap">Within</label>
+          <input id="miles" name="miles" type="range" min={5} max={150} step={5} value={miles} disabled={!isZip}
+            onChange={(e) => setMiles(Number(e.target.value))} className="range range-dark w-48 sm:w-56" style={{ ["--fill" as string]: fill }} />
+          <span className="font-display font-black italic text-2xl gold-metal tabular-nums whitespace-nowrap w-24">{miles} mi</span>
         </div>
-      </div>
-
-      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-        <div className="flex flex-wrap gap-2" aria-label="Show">
+        <div className="flex flex-wrap justify-center gap-2" aria-label="Show">
           {KINDS.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={kind === v} onClick={() => setKind(v)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold border transition-colors ${kind === v ? "bg-gold text-night border-gold" : "border-white/15 text-white/70 hover:border-white/40 hover:text-white"}`}>{label}</button>
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold border transition-colors ${kind === v ? "bg-white text-night border-white" : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"}`}>{label}</button>
           ))}
         </div>
-        <button className="rounded-full bg-gold text-night px-10 py-4 text-lg font-bold shadow-[0_10px_40px_-8px_rgba(255,194,46,.6)] hover:bg-white active:scale-[.98] transition">Search</button>
       </div>
     </form>
   );

@@ -40,3 +40,5 @@ body { background: var(--color-chalk); color: var(--color-ink); font-family: var
 .grain::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .range-dark { background: linear-gradient(to right, var(--color-gold) var(--fill, 20%), rgba(255,255,255,.12) var(--fill, 20%)); }
 .range-dark::-webkit-slider-thumb { background: #fff; border-color: var(--color-gold); box-shadow: 0 0 0 6px rgba(255,194,46,.2); }
+@keyframes float-ball { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-18px) rotate(40deg); } }
+.float-ball { animation: float-ball 7s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(230,242,44,.45)); opacity: .9; }

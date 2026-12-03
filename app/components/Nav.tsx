@@ -12,8 +12,8 @@ export default async function Nav() {
     name = data?.display_name ?? null;
   }
   return (
-    <header className="absolute inset-x-0 top-0 z-30">
-      <div className="max-w-6xl mx-auto px-5 h-20 flex items-center justify-between">
+    <header className="fixed inset-x-0 top-0 z-40 bg-night/70 backdrop-blur-md border-b border-white/10">
+      <div className="max-w-6xl mx-auto px-5 h-[72px] flex items-center justify-between">
         <Link href="/" aria-label="Diamond HQ home"><Logo /></Link>
         <nav className="flex items-center gap-1 sm:gap-6 text-sm font-semibold text-white/85">
           <Link href="/#find" className="hidden md:inline hover:text-white">Find a league</Link>
