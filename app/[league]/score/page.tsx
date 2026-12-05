@@ -1,0 +1,151 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase";
+import { scoreGame } from "@/app/live/actions";
+import { MiniDiamond, Outs } from "@/app/components/LiveGameCard";
+
+type P = Promise<{ league: string }>;
+type Game = {
+  id: number; game_date: string; game_time: string | null; field: string | null; status: "scheduled" | "live" | "final";
+  home_team_id: number; away_team_id: number; home_score: number | null; away_score: number | null;
+  inning: number; inning_half: "top" | "bottom"; outs: number; on_first: boolean; on_second: boolean; on_third: boolean;
+};
+
+export const metadata: Metadata = { title: "Scorekeeper | Diamond HQ" };
+
+const ordinal = (n: number) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th");
+const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+function Btn({ id, op, path, children, tone = "plain", label }: { id: number; op: string; path: string; children: React.ReactNode; tone?: "plain" | "gold" | "red" | "on"; label?: string }) {
+  const tones = { plain: "bg-white/10 hover:bg-white/20 text-white", gold: "bg-gold text-night hover:bg-white", red: "bg-cardinal text-white hover:brightness-110", on: "bg-gold text-night" };
+  return (
+    <form action={scoreGame}>
+      <input type="hidden" name="game_id" value={id} /><input type="hidden" name="op" value={op} /><input type="hidden" name="path" value={path} />
+      <button aria-label={label} className={`w-full min-h-12 rounded-xl px-4 py-3 font-bold ${tones[tone]}`}>{children}</button>
+    </form>
+  );
+}
+
+function LiveControls({ g, away, home, path }: { g: Game; away: string; home: string; path: string }) {
+  const batting = g.inning_half === "top" ? away : home;
+  return (
+    <section className="rounded-3xl glass border border-white/15 p-5 sm:p-6">
+      <div className="flex items-center justify-between text-sm font-semibold">
+        <span className="inline-flex items-center gap-2 text-cardinal uppercase tracking-wider"><span className="size-2 rounded-full bg-cardinal animate-pulse" />Live</span>
+        <span className="text-white/60">{g.inning_half === "top" ? "Top" : "Bottom"} {ordinal(g.inning)} · {batting} batting</span>
+      </div>
+
+      <div className="mt-5 grid gap-3">
+        {([[away, g.away_score, "away"], [home, g.home_score, "home"]] as const).map(([name, score, side]) => (
+          <div key={side} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
+            <p className="font-display font-extrabold text-2xl truncate">{name}</p>
+            <Btn id={g.id} op={`${side}-`} path={path} label={`Take a run away from ${name}`}>−</Btn>
+            <p className="w-14 text-center font-display font-black text-4xl tabular-nums">{score ?? 0}</p>
+            <Btn id={g.id} op={`${side}+`} path={path} label={`Add a run for ${name}`}>+</Btn>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
+        <div className="flex flex-col items-center gap-2"><MiniDiamond first={g.on_first} second={g.on_second} third={g.on_third} size={120} /><Outs outs={g.outs} /></div>
+        <div className="grid gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Runners (tap to put on or take off)</p>
+          <div className="grid grid-cols-3 gap-2">
+            <Btn id={g.id} op="third" path={path} tone={g.on_third ? "on" : "plain"}>3rd</Btn>
+            <Btn id={g.id} op="second" path={path} tone={g.on_second ? "on" : "plain"}>2nd</Btn>
+            <Btn id={g.id} op="first" path={path} tone={g.on_first ? "on" : "plain"}>1st</Btn>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Btn id={g.id} op="run" path={path} tone="gold">Run scores ({batting})</Btn>
+            <Btn id={g.id} op="clear" path={path}>Clear bases</Btn>
+          </div>
+          <div className="grid grid-cols-[2fr_1fr] gap-2">
+            <Btn id={g.id} op="out" path={path} tone="red">{g.outs === 2 ? "3rd out (switch sides)" : "Add an out"}</Btn>
+            <Btn id={g.id} op="unout" path={path}>Undo out</Btn>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-2 border-t border-white/10 pt-5">
+        <Btn id={g.id} op="next" path={path}>Next half-inning</Btn>
+        <Btn id={g.id} op="final" path={path}>End game (final)</Btn>
+      </div>
+    </section>
+  );
+}
+
+async function Scorekeeper({ params }: { params: P }) {
+  const key = (await params).league;
+  const supabase = await supabaseServer();
+  const q = supabase.from("leagues").select("id, name, slug, created_by");
+  const { data: league } = /^\d+$/.test(key) ? await q.eq("id", key).maybeSingle() : await q.eq("slug", key.toLowerCase()).maybeSingle();
+  if (!league) notFound();
+  const leaguePath = `/${league.slug ?? league.id}`;
+  const path = `${leaguePath}/score`;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
+  if (user.id !== league.created_by) {
+    return <p className="mt-10 text-white/70">Only the commissioner of {league.name} can keep score. <Link href={leaguePath} className="underline">Back to the league</Link></p>;
+  }
+
+  const [{ data: games }, { data: teams }] = await Promise.all([
+    supabase.from("league_games").select("*").eq("league_id", league.id).order("game_date").order("game_time", { nullsFirst: false }),
+    supabase.from("league_teams").select("id, name").eq("league_id", league.id),
+  ]);
+  const names = new Map((teams ?? []).map((t) => [t.id as number, t.name as string]));
+  const team = (id: number) => names.get(id) ?? "TBA";
+  const G = (games ?? []) as Game[];
+  const today = new Date().toISOString().slice(0, 10);
+  const live = G.filter((g) => g.status === "live");
+  const ready = G.filter((g) => g.status === "scheduled" && g.game_date <= today).reverse().concat(G.filter((g) => g.status === "scheduled" && g.game_date > today)).slice(0, 12);
+  const finals = G.filter((g) => g.status === "final").reverse().slice(0, 6);
+
+  return (
+    <>
+      <p className="mt-2 text-white/60">{league.name}. Fans see every tap on the Diamond HQ homepage within 15 seconds.</p>
+      <Link href={leaguePath} className="mt-2 inline-block text-sm font-semibold underline">Back to the league</Link>
+
+      {live.length > 0 && <div className="mt-8 grid gap-6 lg:grid-cols-2">{live.map((g) => <LiveControls key={g.id} g={g} away={team(g.away_team_id)} home={team(g.home_team_id)} path={path} />)}</div>}
+
+      <h2 className="mt-12 font-display font-extrabold text-3xl">Start a game</h2>
+      {ready.length ? (
+        <ul className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10">
+          {ready.map((g) => (
+            <li key={g.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
+              <div><p className="font-semibold">{team(g.away_team_id)} <span className="text-white/45 font-normal">at</span> {team(g.home_team_id)}</p>
+                <p className="text-sm text-white/50">{[fmtDate(g.game_date), g.game_time, g.field].filter(Boolean).join(" · ")}</p></div>
+              <Btn id={g.id} op="start" path={path} tone="gold">Start game</Btn>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-4 text-white/60">No scheduled games left.</p>}
+
+      {finals.length > 0 && (
+        <>
+          <h2 className="mt-12 font-display font-extrabold text-3xl">Recent finals</h2>
+          <ul className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10">
+            {finals.map((g) => (
+              <li key={g.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                <p className="font-semibold">{team(g.away_team_id)} {g.away_score ?? 0}, {team(g.home_team_id)} {g.home_score ?? 0} <span className="text-white/45 font-normal">· {fmtDate(g.game_date)}</span></p>
+                <Btn id={g.id} op="resume" path={path}>Reopen as live</Btn>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+export default function ScorePage({ params }: { params: P }) {
+  return (
+    <div className="bg-night text-white min-h-screen">
+      <div className="max-w-5xl mx-auto px-5 pt-32 pb-24">
+        <h1 className="font-display font-black italic text-5xl sm:text-6xl leading-none">Scorekeeper</h1>
+        <Suspense fallback={<div className="mt-8 h-64 rounded-3xl bg-white/5" />}><Scorekeeper params={params} /></Suspense>
+      </div>
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import StadiumLights from "./components/StadiumLights";
 import FieldArt from "./components/FieldArt";
 import { Crest } from "./components/Logo";
 import ResultCard, { type SearchResult } from "./components/ResultCard";
+import LiveGames from "./components/LiveGames";
 
 type SP = Promise<{ mode?: string; zip?: string; q?: string; miles?: string; kind?: string }>;
 
@@ -73,6 +74,9 @@ export default function Home({ searchParams }: { searchParams: SP }) {
           <Suspense fallback={null}><Results searchParams={searchParams} /></Suspense>
         </div>
       </section>
+
+      {/* Live games: yours when signed in, everyone's otherwise */}
+      <Suspense fallback={null}><LiveGames /></Suspense>
 
       {/* How it works: a real sequence */}
       <section className="border-t hairline">

@@ -10,7 +10,7 @@ import { joinLeague, leaveLeague } from "../leagues/actions";
 type P = Promise<{ league: string }>;
 type SP = Promise<{ tab?: string; team?: string }>;
 type Team = { id: number; name: string; division: string | null; wins: number; losses: number; runs_for: number; runs_against: number };
-type Game = { id: number; game_date: string; game_time: string | null; field: string | null; home_team_id: number; away_team_id: number; home_score: number | null; away_score: number | null; note: string | null };
+type Game = { id: number; game_date: string; game_time: string | null; field: string | null; home_team_id: number; away_team_id: number; home_score: number | null; away_score: number | null; note: string | null; status?: string };
 type Player = { id: number; team_id: number | null; name: string; number: string | null; position: string | null; at_bats: number; hits: number; doubles: number; triples: number; home_runs: number; rbi: number; runs: number; walks: number };
 type Park = { name: string; address: string; fields?: string[] };
 
@@ -78,7 +78,8 @@ function ScheduleList({ games, teamName }: { games: Game[]; teamName: (id: numbe
               <li key={g.id} className="px-4 py-3 grid gap-1 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div>
                   <p className="font-semibold">{teamName(g.away_team_id)} <span className="text-ink/40 font-normal">at</span> {teamName(g.home_team_id)}
-                    {g.home_score !== null && <span className="ml-2 tabular-nums">{g.away_score}–{g.home_score}</span>}</p>
+                    {g.home_score !== null && <span className="ml-2 tabular-nums">{g.away_score}–{g.home_score}</span>}
+                    {g.status === "live" && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-cardinal px-2 py-0.5 text-xs font-bold text-white align-middle">LIVE</span>}</p>
                   {g.note && <p className="text-sm text-cardinal">{g.note}</p>}
                 </div>
                 <p className="text-sm text-ink/60 sm:text-right">{[g.game_time, g.field].filter(Boolean).join(", ") || "Time and field TBA"}<br className="hidden sm:block" /><span className="text-ink/40"> Doubleheader</span></p>
@@ -163,6 +164,7 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
                 <button className="rounded-full font-bold px-6 py-3 text-white hover:brightness-110" style={{ background: accent }}>{user ? "Join this league" : "Create a profile to join"}</button>
               </form>
             )}
+            {user?.id === league.created_by && <Link href={`${path}/score`} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-bold hover:bg-white/25"><span className="size-2 rounded-full bg-cardinal" aria-hidden="true" />Keep score live</Link>}
             <Link href="/" className="inline-flex items-center gap-2 text-xs text-white/60 hover:text-white"><Crest height={26} />Part of Diamond HQ</Link>
           </div>
         </div>
