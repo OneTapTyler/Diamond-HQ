@@ -51,3 +51,88 @@ export async function endGameFromBook(formData: FormData) {
   for (const p of [back.split("?")[0], "/", "/live"]) revalidatePath(p);
   redirect(`${back}&notice=${encodeURIComponent(msg)}`);
 }
+
+type Supa = Awaited<ReturnType<typeof supabaseServer>>;
+type Row = { id: number; book_side: string; inning: number; half: "top" | "bottom"; slot: number; player_id: number | null; scored: boolean; outs_after: number; bases_after: unknown; scorers: number[] };
+
+/** Where the next at-bat goes in a team's book: same half-inning, or the next one after 3 outs. */
+function nextSpot(rows: Row[]) {
+  const last = rows.at(-1);
+  if (!last) return { inning: 1, half: "top" as const, slot: 1 };
+  if (last.outs_after >= 3) return last.half === "top" ? { inning: last.inning, half: "bottom" as const, slot: 1 } : { inning: last.inning + 1, half: "top" as const, slot: 1 };
+  return { inning: last.inning, half: last.half, slot: rows.filter((r) => r.inning === last.inning && r.half === last.half).length + 1 };
+}
+
+async function bookRows(supabase: Supa, gameId: number, side: string) {
+  const { data } = await supabase.from("book_entries").select("id, book_side, inning, half, slot, player_id, scored, outs_after, bases_after, scorers")
+    .eq("game_id", gameId).eq("book_side", side).order("inning").order("half", { ascending: false }).order("slot");
+  return (data ?? []) as Row[];
+}
+
+/** The official book (home, or away when home keeps none) runs the live scoreboard. */
+async function syncScoreboard(supabase: Supa, gameId: number) {
+  const { data } = await supabase.from("book_entries").select("book_side, inning, half, slot, scored, outs_after, bases_after")
+    .eq("game_id", gameId).order("inning").order("half", { ascending: false }).order("slot");
+  const all = (data ?? []) as Row[];
+  const side = all.some((r) => r.book_side === "home") ? "home" : "away";
+  const rows = all.filter((r) => r.book_side === side);
+  const last = rows.at(-1);
+  const b = last && last.outs_after < 3 ? (last.bases_after as Record<string, number | null>) : {};
+  const spot = nextSpot(rows);
+  await supabase.from("league_games").update({
+    status: "live",
+    away_score: rows.filter((r) => r.half === "top" && r.scored).length,
+    home_score: rows.filter((r) => r.half === "bottom" && r.scored).length,
+    inning: spot.inning, inning_half: spot.half,
+    outs: last && last.outs_after < 3 ? last.outs_after : 0,
+    on_first: !!b.first, on_second: !!b.second, on_third: !!b.third,
+    live_updated_at: new Date().toISOString(),
+  }).eq("id", gameId).neq("status", "final");
+}
+
+/** Saves one tap from the book pad: the batter's result, who scored, and where runners ended up. */
+export async function recordPlay(input: { gameId: number; side: "home" | "away"; batterId: number; result: string; scorers: number[]; bases: { first: number | null; second: number | null; third: number | null }; outs: number; path: string }) {
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Sign in to keep the book." };
+  const rows = await bookRows(supabase, input.gameId, input.side);
+  const spot = nextSpot(rows);
+  const scorers = [...new Set(input.scorers.map(Number))];
+  const { error } = await supabase.from("book_entries").insert({
+    game_id: input.gameId, book_side: input.side, inning: spot.inning, half: spot.half, slot: Math.min(40, spot.slot),
+    player_id: input.batterId, result: input.result,
+    rbi: Math.min(4, ["GO", "K", "FO", "ROE"].includes(input.result) ? 0 : scorers.length),
+    scored: scorers.includes(input.batterId), scorers,
+    bases_after: input.outs >= 3 ? {} : input.bases, outs_after: Math.max(0, Math.min(3, input.outs)),
+  });
+  if (error) return { error: "That couldn’t be saved. You may not have access to this book, or the game is over." };
+  // Runners who scored get the run on their own at-bat
+  const half = rows.filter((r) => r.inning === spot.inning && r.half === spot.half);
+  for (const id of scorers.filter((s) => s !== input.batterId)) {
+    const theirs = half.filter((r) => r.player_id === id).at(-1);
+    if (theirs) await supabase.from("book_entries").update({ scored: true }).eq("id", theirs.id);
+  }
+  await syncScoreboard(supabase, input.gameId);
+  for (const p of [input.path, "/", "/live"]) revalidatePath(p);
+  return { ok: true };
+}
+
+export async function undoLastPlay(formData: FormData) {
+  const supabase = await supabaseServer();
+  const gameId = Number(formData.get("game_id"));
+  const side = String(formData.get("side"));
+  const back = String(formData.get("path") || "/");
+  const rows = await bookRows(supabase, gameId, side);
+  const last = rows.at(-1);
+  if (last) {
+    const half = rows.filter((r) => r.inning === last.inning && r.half === last.half && r.id !== last.id);
+    for (const id of (last.scorers ?? []).filter((s) => s !== last.player_id)) {
+      const theirs = half.filter((r) => r.player_id === id).at(-1);
+      if (theirs) await supabase.from("book_entries").update({ scored: false }).eq("id", theirs.id);
+    }
+    await supabase.from("book_entries").delete().eq("id", last.id);
+    await syncScoreboard(supabase, gameId);
+  }
+  for (const p of [back.split("?")[0], "/", "/live"]) revalidatePath(p);
+  redirect(back);
+}

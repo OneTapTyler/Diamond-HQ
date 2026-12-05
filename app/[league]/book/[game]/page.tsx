@@ -3,16 +3,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
-import { saveAtBat, deleteAtBat, endGameFromBook } from "@/app/book/actions";
+import { saveAtBat, endGameFromBook, undoLastPlay } from "@/app/book/actions";
+import BookPad from "@/app/components/BookPad";
+import { readBases, EMPTY } from "@/lib/book";
 
 type P = Promise<{ league: string; game: string }>;
 type SP = Promise<{ side?: string; inning?: string; half?: string; edit?: string; error?: string; notice?: string }>;
-type Entry = { id: number; inning: number; half: "top" | "bottom"; slot: number; player_id: number | null; result: string; rbi: number; scored: boolean };
+type Entry = { id: number; inning: number; half: "top" | "bottom"; slot: number; player_id: number | null; result: string; rbi: number; scored: boolean; outs_after: number; bases_after: unknown };
 type Mismatch = { inning: number; half: "top" | "bottom"; slot: number; reason: string };
 
 export const metadata: Metadata = { title: "The book | Diamond HQ" };
 
-const RESULTS: [string, string][] = [["1B", "Single"], ["2B", "Double"], ["3B", "Triple"], ["HR", "Home run"], ["BB", "Walk"], ["K", "Strikeout"], ["GO", "Groundout"], ["FO", "Flyout"], ["SF", "Sac fly"], ["ROE", "Reached on error"], ["FC", "Fielder's choice"]];
+const RESULTS: [string, string][] = [["1B", "Single"], ["2B", "Double"], ["3B", "Triple"], ["HR", "Home run"], ["BB", "Walk"], ["K", "Strikeout"], ["FO", "Pop / fly out"], ["GO", "Groundout"], ["SF", "Sac fly"], ["ROE", "Reached on error"], ["FC", "Fielder's choice"]];
 const label = (code: string) => RESULTS.find(([c]) => c === code)?.[1] ?? code;
 const ordinal = (n: number) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th");
 const halfName = (h: string, i: number) => `${h === "top" ? "Top" : "Bottom"} ${ordinal(i)}`;
@@ -36,7 +38,7 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
     supabase.rpc("can_keep_book", { tid: game.away_team_id }),
     supabase.from("league_teams").select("id, name").in("id", [game.home_team_id, game.away_team_id]),
     supabase.from("roster_players").select("id, team_id, name, number").in("team_id", [game.home_team_id, game.away_team_id]).order("name"),
-    supabase.from("book_entries").select("id, book_side, inning, half, slot, player_id, result, rbi, scored").eq("game_id", game.id).order("inning").order("slot"),
+    supabase.from("book_entries").select("id, book_side, inning, half, slot, player_id, result, rbi, scored, outs_after, bases_after").eq("game_id", game.id).order("inning").order("half", { ascending: false }).order("slot"),
     supabase.rpc("book_mismatches", { gid: game.id }),
   ]);
   const teamName = (id: number) => (teams ?? []).find((t) => t.id === id)?.name ?? "TBA";
@@ -48,12 +50,22 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
   const side: "home" | "away" = sp.side === "away" && canAway ? "away" : sp.side === "home" && canHome ? "home" : canHome ? "home" : "away";
   const mine = ((entries ?? []) as (Entry & { book_side: string })[]).filter((e) => e.book_side === side);
   const last = mine.at(-1);
-  const inning = Number(sp.inning) || last?.inning || game.inning || 1;
-  const half: "top" | "bottom" = sp.half === "bottom" || sp.half === "top" ? sp.half : last?.half ?? game.inning_half ?? "top";
+  const now = !last ? { inning: 1, half: "top" as const } : last.outs_after >= 3
+    ? (last.half === "top" ? { inning: last.inning, half: "bottom" as const } : { inning: last.inning + 1, half: "top" as const })
+    : { inning: last.inning, half: last.half };
+  const browsing = !!(sp.inning || sp.half);
+  const inning = Number(sp.inning) || now.inning;
+  const half: "top" | "bottom" = sp.half === "bottom" || sp.half === "top" ? sp.half : now.half;
   const here = `${base}?side=${side}&inning=${inning}&half=${half}`;
   const battingTeam = half === "top" ? game.away_team_id : game.home_team_id;
   const players = (roster ?? []).filter((p) => p.team_id === battingTeam);
   const pname = (id: number | null) => { const p = (roster ?? []).find((r) => r.id === id); return p ? `${p.name}${p.number ? ` #${p.number}` : ""}` : "Unknown batter"; };
+  const nowTeam = now.half === "top" ? game.away_team_id : game.home_team_id;
+  const padPlayers = (roster ?? []).filter((p) => p.team_id === nowTeam).map((p) => ({ id: p.id as number, name: p.name as string, number: (p.number ?? null) as string | null }));
+  const names: Record<number, string> = Object.fromEntries((roster ?? []).map((p) => [p.id, p.name]));
+  const lastOfTeam = mine.filter((e) => e.half === now.half && e.player_id !== null).at(-1);
+  const at = lastOfTeam ? padPlayers.findIndex((p) => p.id === lastOfTeam.player_id) : -1;
+  const upNext = padPlayers.length ? padPlayers[(at + 1) % padPlayers.length].id : null;
   const inHalf = mine.filter((e) => e.inning === inning && e.half === half).sort((a, b) => a.slot - b.slot);
   const editing = inHalf.find((e) => String(e.slot) === sp.edit);
   const slot = editing?.slot ?? (inHalf.at(-1)?.slot ?? 0) + 1;
@@ -79,6 +91,25 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
       {sp.error && <p role="alert" className="mt-5 rounded-2xl bg-cardinal/20 border border-cardinal px-5 py-3 font-semibold">{sp.error}</p>}
       {sp.notice && <p role="status" className="mt-5 rounded-2xl bg-white/10 border border-white/20 px-5 py-3 font-semibold">{sp.notice}</p>}
 
+      {!final && !editing && (
+        <div className="mt-6">
+          <BookPad key={mine.length} gameId={game.id} side={side} path={base}
+            inning={now.inning} half={now.half}
+            outs={last && last.outs_after < 3 ? last.outs_after : 0}
+            bases={last && last.outs_after < 3 ? readBases(last.bases_after) : EMPTY}
+            battingName={now.half === "top" ? away : home} awayName={away} homeName={home}
+            awayRuns={mine.filter((e) => e.half === "top" && e.scored).length}
+            homeRuns={mine.filter((e) => e.half === "bottom" && e.scored).length}
+            players={padPlayers} names={names} nextBatter={upNext} />
+          {last && (
+            <form action={undoLastPlay} className="mt-4">
+              <input type="hidden" name="game_id" value={game.id} /><input type="hidden" name="side" value={side} /><input type="hidden" name="path" value={here} />
+              <button className="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-bold hover:bg-white/20">Undo last at-bat ({pname(last.player_id)}, {label(last.result)})</button>
+            </form>
+          )}
+        </div>
+      )}
+
       {flags.length > 0 && (
         <section className="mt-6 rounded-2xl border-2 border-cardinal bg-cardinal/10 p-5" aria-labelledby="flags">
           <h2 id="flags" className="font-display font-extrabold text-2xl">The books don’t match</h2>
@@ -94,9 +125,10 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
         </section>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-3">
+      <h2 className="mt-10 font-display font-extrabold text-2xl">{browsing ? "Play by play" : "This half-inning"}</h2>
+      <div className="mt-3 flex items-center justify-between gap-3">
         {prev ? <Link href={`${base}?side=${side}&${prev}`} className="rounded-full bg-white/10 px-4 py-2 font-bold hover:bg-white/20">← Back</Link> : <span />}
-        <h2 className="font-display font-black italic text-4xl text-center">{halfName(half, inning)}<span className="block text-base not-italic font-semibold text-white/55">{half === "top" ? away : home} batting</span></h2>
+        <h3 className="font-display font-black italic text-3xl text-center">{halfName(half, inning)}<span className="block text-base not-italic font-semibold text-white/55">{half === "top" ? away : home} batting</span></h3>
         <Link href={`${base}?side=${side}&${next}`} className="rounded-full bg-white/10 px-4 py-2 font-bold hover:bg-white/20">Next →</Link>
       </div>
 
@@ -114,8 +146,6 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
               {!final && (
                 <div className="flex gap-2 text-sm">
                   <Link href={`${here}&edit=${e.slot}`} className="rounded-lg bg-white/10 px-3 py-2 font-bold hover:bg-white/20">Fix</Link>
-                  <form action={deleteAtBat}><input type="hidden" name="entry_id" value={e.id} /><input type="hidden" name="path" value={here} />
-                    <button className="rounded-lg px-3 py-2 text-white/60 hover:text-white" aria-label={`Delete at-bat ${e.slot}`}>Delete</button></form>
                 </div>
               )}
             </li>
@@ -123,7 +153,7 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
         }) : <li className="px-5 py-4 text-white/55">No at-bats in this half-inning yet.</li>}
       </ol>
 
-      {!final && (
+      {!final && editing && (
         <form action={saveAtBat} className="mt-6 rounded-3xl glass border border-white/15 p-5 sm:p-6 space-y-5">
           <h3 className="font-display font-extrabold text-2xl">{editing ? `Fix batter ${slot}` : `Batter ${slot}`}</h3>
           {[["game_id", game.id], ["side", side], ["inning", inning], ["half", half], ["slot", slot], ["path", here]].map(([n, v]) => <input key={n} type="hidden" name={String(n)} value={String(v)} />)}
