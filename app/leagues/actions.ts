@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase";
 import { lookupZip } from "@/lib/geo";
 
-const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new", "live", "requests", "profile", "players"]);
+const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new", "live", "requests", "profile", "players", "schedule"]);
 
 export async function createLeague(formData: FormData) {
   const supabase = await supabaseServer();
@@ -86,4 +86,15 @@ export async function leaveLeague(formData: FormData) {
   if (!user) redirect("/login");
   await supabase.from("league_members").delete().eq("league_id", id).eq("user_id", user.id);
   revalidatePath(String(formData.get("path") || "/"));
+}
+
+/** The commissioner (or an admin) writes the league's rules. */
+export async function saveRules(formData: FormData) {
+  const supabase = await supabaseServer();
+  const id = Number(formData.get("league_id"));
+  const path = String(formData.get("path") || "/");
+  const rules = String(formData.get("rules") || "").slice(0, 20000).trim() || null;
+  const { error } = await supabase.from("leagues").update({ rules }).eq("id", id);
+  revalidatePath(path);
+  redirect(`${path}?tab=rules${error ? "&saved=no" : "&saved=yes"}`);
 }

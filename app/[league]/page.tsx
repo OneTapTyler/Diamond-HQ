@@ -5,16 +5,16 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { avg } from "@/lib/stats";
 import { Crest } from "../components/Logo";
-import { joinLeague, leaveLeague, cancelRequest } from "../leagues/actions";
+import { joinLeague, leaveLeague, cancelRequest, saveRules } from "../leagues/actions";
 
 type P = Promise<{ league: string }>;
-type SP = Promise<{ tab?: string; team?: string; join?: string }>;
+type SP = Promise<{ tab?: string; team?: string; join?: string; saved?: string }>;
 type Team = { id: number; name: string; division: string | null; wins: number; losses: number; runs_for: number; runs_against: number };
 type Game = { id: number; game_date: string; game_time: string | null; field: string | null; home_team_id: number; away_team_id: number; home_score: number | null; away_score: number | null; note: string | null; status?: string };
 type Player = { id: number; team_id: number | null; name: string; number: string | null; position: string | null; at_bats: number; hits: number; doubles: number; triples: number; home_runs: number; rbi: number; runs: number; walks: number };
 type Park = { name: string; address: string; fields?: string[] };
 
-const TABS = [["home", "Home"], ["standings", "Standings"], ["schedule", "Schedule"], ["teams", "Teams"], ["stats", "Stats"], ["fields", "Fields"]] as const;
+const TABS = [["home", "Home"], ["standings", "Standings"], ["schedule", "Schedule"], ["teams", "Teams"], ["stats", "Stats"], ["fields", "Fields"], ["rules", "Rules"]] as const;
 
 async function findLeague(key: string) {
   const supabase = await supabaseServer();
@@ -64,7 +64,7 @@ function StandingsTable({ name, teams, color, compact }: { name: string; teams: 
   );
 }
 
-function ScheduleList({ games, teamName }: { games: Game[]; teamName: (id: number) => string }) {
+function ScheduleList({ games, teamName, path }: { games: Game[]; teamName: (id: number) => string; path?: string }) {
   const days = new Map<string, Game[]>();
   for (const g of games) days.set(g.game_date, [...(days.get(g.game_date) ?? []), g]);
   if (!games.length) return <p className="text-ink/60">No games on the schedule yet.</p>;
@@ -79,7 +79,8 @@ function ScheduleList({ games, teamName }: { games: Game[]; teamName: (id: numbe
                 <div>
                   <p className="font-semibold">{teamName(g.away_team_id)} <span className="text-ink/40 font-normal">at</span> {teamName(g.home_team_id)}
                     {g.home_score !== null && <span className="ml-2 tabular-nums">{g.away_score}–{g.home_score}</span>}
-                    {g.status === "live" && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-cardinal px-2 py-0.5 text-xs font-bold text-white align-middle">LIVE</span>}</p>
+                    {g.status === "live" && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-cardinal px-2 py-0.5 text-xs font-bold text-white align-middle">LIVE</span>}
+                    {path && g.status && g.status !== "scheduled" && <Link href={`${path}/book/${g.id}`} className="ml-3 text-sm font-semibold underline">Book</Link>}</p>
                   {g.note && <p className="text-sm text-cardinal">{g.note}</p>}
                 </div>
                 <p className="text-sm text-ink/60 sm:text-right">{[g.game_time, g.field].filter(Boolean).join(", ") || "Time and field TBA"}<br className="hidden sm:block" /><span className="text-ink/40"> Doubleheader</span></p>
@@ -117,7 +118,7 @@ function StatsTable({ players, teamName, limit }: { players: Player[]; teamName:
 async function LeagueSite({ params, searchParams }: { params: P; searchParams: SP }) {
   const league = await findLeague((await params).league);
   if (!league) notFound();
-  const { tab = "home", team: teamParam, join } = await searchParams;
+  const { tab = "home", team: teamParam, join, saved } = await searchParams;
   const supabase = await supabaseServer();
   const [{ data: teams }, { data: games }, { data: players }, { data: members }, { data: { user } }] = await Promise.all([
     supabase.from("league_teams").select("*").eq("league_id", league.id).order("name"),
@@ -217,7 +218,7 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
               <section>
                 <div className="flex items-baseline justify-between"><h2 className="font-display font-extrabold text-2xl">{upcoming.length ? "Next up" : "Latest games"}</h2>
                   <Link href={`${path}?tab=schedule`} className="text-sm font-semibold underline">Full schedule</Link></div>
-                <div className="mt-4"><ScheduleList games={G.filter((g) => g.game_date === nextDay)} teamName={teamName} /></div>
+                <div className="mt-4"><ScheduleList games={G.filter((g) => g.game_date === nextDay)} teamName={teamName} path={path} /></div>
               </section>
               <section>
                 <div className="flex items-baseline justify-between"><h2 className="font-display font-extrabold text-2xl">Batting leaders</h2>
@@ -239,7 +240,7 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
 
         {active === "standings" && <div className="grid gap-6 lg:grid-cols-2">{byDivision(T).map(([d, list]) => <StandingsTable key={d} name={d === "League" ? "Standings" : `${d} Division`} teams={list} color={accent} />)}</div>}
 
-        {active === "schedule" && <ScheduleList games={G} teamName={teamName} />}
+        {active === "schedule" && <ScheduleList games={G} teamName={teamName} path={path} />}
 
         {active === "teams" && (() => {
           const selected = T.find((t) => String(t.id) === teamParam);
@@ -273,6 +274,26 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
         })()}
 
         {active === "stats" && <div><h2 className="font-display font-extrabold text-3xl mb-4">Batting stats</h2><StatsTable players={R} teamName={teamName} /></div>}
+
+        {active === "rules" && (
+          <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+            <section className="rounded-xl bg-white border border-ink/10 p-6">
+              <h2 className="font-display font-extrabold text-3xl">League rules</h2>
+              {league.rules ? <div className="mt-4 whitespace-pre-line leading-relaxed text-ink/85">{league.rules}</div>
+                : <p className="mt-3 text-ink/60">The commissioner hasn&apos;t posted the rules yet.</p>}
+            </section>
+            {staff.runs && (
+              <form action={saveRules} className="rounded-xl bg-white border border-ink/10 p-6 space-y-3 h-fit">
+                <input type="hidden" name="league_id" value={league.id} /><input type="hidden" name="path" value={path} />
+                <label className="block"><span className="font-display font-extrabold text-xl">Edit the rules</span>
+                  <span className="block text-sm text-ink/60">Only you (the commissioner) and Diamond HQ admins see this box. Start each rule on its own line.</span>
+                  <textarea name="rules" defaultValue={league.rules ?? ""} rows={14} maxLength={20000} className="mt-2 w-full rounded-lg border border-ink/20 p-3 font-sans" placeholder={"1. Games are 7 innings or 1 hour 15 minutes.\n2. 1-1 count to start each at-bat.\n3. Home run limit: 3 per team per game."} /></label>
+                {saved && <p role="status" className={`text-sm font-semibold ${saved === "yes" ? "text-green-700" : "text-cardinal"}`}>{saved === "yes" ? "Rules saved." : "The rules couldn’t be saved."}</p>}
+                <button className="rounded-full font-bold px-6 py-3 text-white" style={{ background: color }}>Save rules</button>
+              </form>
+            )}
+          </div>
+        )}
 
         {active === "fields" && (
           <div className="grid gap-4 md:grid-cols-2">
