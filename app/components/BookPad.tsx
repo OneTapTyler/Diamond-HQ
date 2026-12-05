@@ -1,13 +1,13 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { recordPlay } from "@/app/book/actions";
+import { recordPlay, addTestPlayer } from "@/app/book/actions";
 import { type Bases, PRIMARY, MORE, LABEL, suggest, resolve, isOut, runnersOn } from "@/lib/book";
 
 type Player = { id: number; name: string; number: string | null };
 
 export type BookPadProps = {
-  gameId: number; side: "home" | "away"; path: string;
+  gameId: number; side: "home" | "away"; path: string; battingTeamId: number;
   inning: number; half: "top" | "bottom"; outs: number; bases: Bases;
   battingName: string; awayName: string; homeName: string; awayRuns: number; homeRuns: number;
   players: Player[]; names: Record<number, string>; nextBatter: number | null;
@@ -107,6 +107,16 @@ export default function BookPad(p: BookPadProps) {
           {p.players.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}{pl.number ? ` #${pl.number}` : ""}{pl.id === p.nextBatter ? " (up next)" : ""}</option>)}
         </select>
       </label>
+
+      <button type="button" disabled={saving} onClick={() => start(async () => {
+          const r = await addTestPlayer(p.battingTeamId, p.path);
+          if (r?.error) { setError(r.error); return; }
+          if (r?.id) setBatter(r.id);
+          router.refresh();
+        })}
+        className="w-full rounded-xl border border-dashed border-white/30 px-4 py-3 font-bold text-white/80 hover:bg-white/10 disabled:opacity-50">
+        + Add test player <span className="font-normal text-white/50">(deleted after 1 day)</span>
+      </button>
 
       {error && <p role="alert" className="rounded-xl bg-cardinal/20 border border-cardinal px-4 py-3 font-semibold">{error}</p>}
 

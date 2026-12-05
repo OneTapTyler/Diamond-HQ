@@ -136,3 +136,12 @@ export async function undoLastPlay(formData: FormData) {
   for (const p of [back.split("?")[0], "/", "/live"]) revalidatePath(p);
   redirect(back);
 }
+
+/** Adds a throwaway "Test Player N" to a team. It is deleted automatically one day later. */
+export async function addTestPlayer(teamId: number, path: string) {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("add_test_player", { tid: teamId });
+  if (error) return { error: "Only people keeping this team’s book can add test players." };
+  revalidatePath(path);
+  return { id: data as number };
+}

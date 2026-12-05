@@ -93,7 +93,7 @@ async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
 
       {!final && !editing && (
         <div className="mt-6">
-          <BookPad key={mine.length} gameId={game.id} side={side} path={base}
+          <BookPad key={mine.length} gameId={game.id} side={side} path={base} battingTeamId={nowTeam}
             inning={now.inning} half={now.half}
             outs={last && last.outs_after < 3 ? last.outs_after : 0}
             bases={last && last.outs_after < 3 ? readBases(last.bases_after) : EMPTY}
