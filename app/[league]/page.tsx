@@ -5,10 +5,10 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { avg } from "@/lib/stats";
 import { Crest } from "../components/Logo";
-import { joinLeague, leaveLeague } from "../leagues/actions";
+import { joinLeague, leaveLeague, cancelRequest } from "../leagues/actions";
 
 type P = Promise<{ league: string }>;
-type SP = Promise<{ tab?: string; team?: string }>;
+type SP = Promise<{ tab?: string; team?: string; join?: string }>;
 type Team = { id: number; name: string; division: string | null; wins: number; losses: number; runs_for: number; runs_against: number };
 type Game = { id: number; game_date: string; game_time: string | null; field: string | null; home_team_id: number; away_team_id: number; home_score: number | null; away_score: number | null; note: string | null; status?: string };
 type Player = { id: number; team_id: number | null; name: string; number: string | null; position: string | null; at_bats: number; hits: number; doubles: number; triples: number; home_runs: number; rbi: number; runs: number; walks: number };
@@ -117,7 +117,7 @@ function StatsTable({ players, teamName, limit }: { players: Player[]; teamName:
 async function LeagueSite({ params, searchParams }: { params: P; searchParams: SP }) {
   const league = await findLeague((await params).league);
   if (!league) notFound();
-  const { tab = "home", team: teamParam } = await searchParams;
+  const { tab = "home", team: teamParam, join } = await searchParams;
   const supabase = await supabaseServer();
   const [{ data: teams }, { data: games }, { data: players }, { data: members }, { data: { user } }] = await Promise.all([
     supabase.from("league_teams").select("*").eq("league_id", league.id).order("name"),
@@ -129,6 +129,9 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
   const T = (teams ?? []) as Team[]; const G = (games ?? []) as Game[]; const R = (players ?? []) as Player[];
   const names = new Map(T.map((t) => [t.id, t.name])); const teamName = (id: number) => names.get(id) ?? "TBA";
   const joined = !!user && (members ?? []).some((m) => m.user_id === user.id);
+  const { data: myRequest } = user
+    ? await supabase.from("team_requests").select("id, team_id, status").eq("league_id", league.id).eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const staff = { runs: false, keeps: false };
   if (user) {
     const [{ data: runs }, { data: mgr }] = await Promise.all([
@@ -166,10 +169,24 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
                 <span className="rounded-full bg-white text-ink font-bold px-5 py-2.5">You&apos;re in this league</span>
                 <button className="text-white/70 underline text-sm">Leave</button>
               </form>
+            ) : myRequest?.status === "pending" ? (
+              <form action={cancelRequest} className="flex flex-col items-start sm:items-end gap-1">
+                <input type="hidden" name="request_id" value={myRequest.id} /><input type="hidden" name="path" value={path} />
+                <span className="rounded-full bg-white text-ink font-bold px-5 py-2.5">Waiting on the {teamName(myRequest.team_id)} manager</span>
+                <button className="text-white/70 underline text-sm">Cancel request</button>
+              </form>
             ) : (
-              <form action={joinLeague}>
+              <form action={joinLeague} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <input type="hidden" name="league_id" value={league.id} /><input type="hidden" name="path" value={path} />
-                <button className="rounded-full font-bold px-6 py-3 text-white hover:brightness-110" style={{ background: accent }}>{user ? "Join this league" : "Create a profile to join"}</button>
+                {user && T.length > 0 && (
+                  <label><span className="sr-only">Which team do you play for?</span>
+                    <select name="team_id" required defaultValue="" autoFocus={join === "pick"} className="rounded-full bg-white text-ink font-semibold px-4 py-3">
+                      <option value="" disabled>Which team do you play for?</option>
+                      {[...T].sort((a, b) => a.name.localeCompare(b.name)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select></label>
+                )}
+                <button className="rounded-full font-bold px-6 py-3 text-white hover:brightness-110" style={{ background: accent }}>{!user ? "Create a profile to join" : T.length ? "Ask to join" : "Join this league"}</button>
+                {myRequest?.status === "declined" && <span className="text-sm text-white/75">Your last request was declined. You can pick a team and ask again.</span>}
               </form>
             )}
             {(staff.runs || staff.keeps) && (

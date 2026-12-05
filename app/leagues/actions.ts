@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase";
 import { lookupZip } from "@/lib/geo";
 
-const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new", "live"]);
+const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new", "live", "requests", "profile", "players"]);
 
 export async function createLeague(formData: FormData) {
   const supabase = await supabaseServer();
@@ -50,8 +50,33 @@ export async function joinLeague(formData: FormData) {
   if (!user) redirect(`/login?mode=signup&next=${encodeURIComponent(path)}`);
   const { data: profile } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
   if (!profile) redirect(`/profile?next=${encodeURIComponent(path)}`);
-  await supabase.from("league_members").insert({ league_id: id, user_id: user.id });
+  const teamId = Number(formData.get("team_id")) || null;
+  if (teamId) {
+    // Ask the team's manager to approve; they see it next time they sign in
+    await supabase.from("team_requests").insert({ league_id: id, team_id: teamId, user_id: user.id });
+  } else {
+    const { count } = await supabase.from("league_teams").select("id", { count: "exact", head: true }).eq("league_id", id);
+    if (count) redirect(`${path}?join=pick`);
+    await supabase.from("league_members").insert({ league_id: id, user_id: user.id });
+  }
   revalidatePath(path);
+  redirect(path);
+}
+
+export async function cancelRequest(formData: FormData) {
+  const supabase = await supabaseServer();
+  await supabase.from("team_requests").delete().eq("id", Number(formData.get("request_id")));
+  const path = String(formData.get("path") || "/");
+  revalidatePath(path);
+  redirect(path);
+}
+
+export async function decideRequest(formData: FormData) {
+  const supabase = await supabaseServer();
+  await supabase.rpc("decide_team_request", { rid: Number(formData.get("request_id")), approve: formData.get("approve") === "yes" });
+  const path = String(formData.get("path") || "/requests");
+  revalidatePath(path, "layout");
+  redirect(path);
 }
 
 export async function leaveLeague(formData: FormData) {
