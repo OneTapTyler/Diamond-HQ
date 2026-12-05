@@ -53,7 +53,11 @@ export async function scoreGame(formData: FormData) {
     case "third": patch = { on_third: !g.on_third }; break;
     case "clear": patch = clearBases; break;
     case "next": patch = nextHalf(g); break;
-    case "final": patch = { status: "final", outs: 0, ...clearBases }; break;
+    case "final": {
+      await supabase.rpc("end_game", { gid: id });
+      for (const p of [back, "/", "/live"]) revalidatePath(p);
+      return;
+    }
     default: return;
   }
   await supabase.from("league_games").update({ ...patch, live_updated_at: new Date().toISOString() }).eq("id", id);

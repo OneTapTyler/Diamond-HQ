@@ -1,0 +1,184 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase";
+import { saveAtBat, deleteAtBat, endGameFromBook } from "@/app/book/actions";
+
+type P = Promise<{ league: string; game: string }>;
+type SP = Promise<{ side?: string; inning?: string; half?: string; edit?: string; error?: string; notice?: string }>;
+type Entry = { id: number; inning: number; half: "top" | "bottom"; slot: number; player_id: number | null; result: string; rbi: number; scored: boolean };
+type Mismatch = { inning: number; half: "top" | "bottom"; slot: number; reason: string };
+
+export const metadata: Metadata = { title: "The book | Diamond HQ" };
+
+const RESULTS: [string, string][] = [["1B", "Single"], ["2B", "Double"], ["3B", "Triple"], ["HR", "Home run"], ["BB", "Walk"], ["K", "Strikeout"], ["GO", "Groundout"], ["FO", "Flyout"], ["SF", "Sac fly"], ["ROE", "Reached on error"], ["FC", "Fielder's choice"]];
+const label = (code: string) => RESULTS.find(([c]) => c === code)?.[1] ?? code;
+const ordinal = (n: number) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th");
+const halfName = (h: string, i: number) => `${h === "top" ? "Top" : "Bottom"} ${ordinal(i)}`;
+
+async function Book({ params, searchParams }: { params: P; searchParams: SP }) {
+  const { league: key, game: gameKey } = await params;
+  const sp = await searchParams;
+  const supabase = await supabaseServer();
+  const q = supabase.from("leagues").select("id, name, slug");
+  const { data: league } = /^\d+$/.test(key) ? await q.eq("id", key).maybeSingle() : await q.eq("slug", key.toLowerCase()).maybeSingle();
+  if (!league) notFound();
+  const leaguePath = `/${league.slug ?? league.id}`;
+  const base = `${leaguePath}/book/${gameKey}`;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(base)}`);
+
+  const { data: game } = await supabase.from("league_games").select("*").eq("id", Number(gameKey)).eq("league_id", league.id).maybeSingle();
+  if (!game) notFound();
+  const [{ data: canHome }, { data: canAway }, { data: teams }, { data: roster }, { data: entries }, { data: mism }] = await Promise.all([
+    supabase.rpc("can_keep_book", { tid: game.home_team_id }),
+    supabase.rpc("can_keep_book", { tid: game.away_team_id }),
+    supabase.from("league_teams").select("id, name").in("id", [game.home_team_id, game.away_team_id]),
+    supabase.from("roster_players").select("id, team_id, name, number").in("team_id", [game.home_team_id, game.away_team_id]).order("name"),
+    supabase.from("book_entries").select("id, book_side, inning, half, slot, player_id, result, rbi, scored").eq("game_id", game.id).order("inning").order("slot"),
+    supabase.rpc("book_mismatches", { gid: game.id }),
+  ]);
+  const teamName = (id: number) => (teams ?? []).find((t) => t.id === id)?.name ?? "TBA";
+  const home = teamName(game.home_team_id), away = teamName(game.away_team_id);
+
+  if (!canHome && !canAway) {
+    return <p className="mt-8 text-white/70">Only {home} and {away} managers, people they give a day pass, and the commissioner can keep this book. <Link href={leaguePath} className="underline">Back to the league</Link></p>;
+  }
+  const side: "home" | "away" = sp.side === "away" && canAway ? "away" : sp.side === "home" && canHome ? "home" : canHome ? "home" : "away";
+  const mine = ((entries ?? []) as (Entry & { book_side: string })[]).filter((e) => e.book_side === side);
+  const last = mine.at(-1);
+  const inning = Number(sp.inning) || last?.inning || game.inning || 1;
+  const half: "top" | "bottom" = sp.half === "bottom" || sp.half === "top" ? sp.half : last?.half ?? game.inning_half ?? "top";
+  const here = `${base}?side=${side}&inning=${inning}&half=${half}`;
+  const battingTeam = half === "top" ? game.away_team_id : game.home_team_id;
+  const players = (roster ?? []).filter((p) => p.team_id === battingTeam);
+  const pname = (id: number | null) => { const p = (roster ?? []).find((r) => r.id === id); return p ? `${p.name}${p.number ? ` #${p.number}` : ""}` : "Unknown batter"; };
+  const inHalf = mine.filter((e) => e.inning === inning && e.half === half).sort((a, b) => a.slot - b.slot);
+  const editing = inHalf.find((e) => String(e.slot) === sp.edit);
+  const slot = editing?.slot ?? (inHalf.at(-1)?.slot ?? 0) + 1;
+  const flags = (mism ?? []) as Mismatch[];
+  const flagged = (e: Entry) => flags.find((m) => m.inning === e.inning && m.half === e.half && m.slot === e.slot);
+  const final = game.status === "final";
+  const prev = half === "bottom" ? `inning=${inning}&half=top` : inning > 1 ? `inning=${inning - 1}&half=bottom` : null;
+  const next = half === "top" ? `inning=${inning}&half=bottom` : `inning=${inning + 1}&half=top`;
+
+  return (
+    <>
+      <p className="mt-2 text-white/60">{away} at {home} · {league.name}{final && " · Final"}</p>
+      {canHome && canAway && (
+        <nav aria-label="Which book" className="mt-5 inline-flex rounded-full bg-white/10 p-1">
+          {(["home", "away"] as const).map((s) => (
+            <Link key={s} href={`${base}?side=${s}&inning=${inning}&half=${half}`} aria-current={side === s ? "page" : undefined}
+              className={`rounded-full px-5 py-2 text-sm font-bold ${side === s ? "bg-gold text-night" : "text-white/75 hover:text-white"}`}>{s === "home" ? `${home} book` : `${away} book`}</Link>
+          ))}
+        </nav>
+      )}
+      <p className="mt-4 text-sm text-white/55">{side === "home" ? "You’re keeping the home book. It’s the official one." : "You’re keeping the away book. It only counts if the home team isn’t keeping one."}</p>
+
+      {sp.error && <p role="alert" className="mt-5 rounded-2xl bg-cardinal/20 border border-cardinal px-5 py-3 font-semibold">{sp.error}</p>}
+      {sp.notice && <p role="status" className="mt-5 rounded-2xl bg-white/10 border border-white/20 px-5 py-3 font-semibold">{sp.notice}</p>}
+
+      {flags.length > 0 && (
+        <section className="mt-6 rounded-2xl border-2 border-cardinal bg-cardinal/10 p-5" aria-labelledby="flags">
+          <h2 id="flags" className="font-display font-extrabold text-2xl">The books don’t match</h2>
+          <p className="mt-1 text-white/70">Fix these before the game ends, or those at-bats are washed from the stat sheet.</p>
+          <ul className="mt-3 space-y-1.5">
+            {flags.map((m) => (
+              <li key={`${m.inning}${m.half}${m.slot}`}>
+                <Link href={`${base}?side=${side}&inning=${m.inning}&half=${m.half}&edit=${m.slot}`} className="underline underline-offset-4 hover:text-gold">
+                  {halfName(m.half, m.inning)}, batter {m.slot}: {m.reason}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="mt-8 flex items-center justify-between gap-3">
+        {prev ? <Link href={`${base}?side=${side}&${prev}`} className="rounded-full bg-white/10 px-4 py-2 font-bold hover:bg-white/20">← Back</Link> : <span />}
+        <h2 className="font-display font-black italic text-4xl text-center">{halfName(half, inning)}<span className="block text-base not-italic font-semibold text-white/55">{half === "top" ? away : home} batting</span></h2>
+        <Link href={`${base}?side=${side}&${next}`} className="rounded-full bg-white/10 px-4 py-2 font-bold hover:bg-white/20">Next →</Link>
+      </div>
+
+      <ol className="mt-6 divide-y divide-white/10 rounded-2xl border border-white/10">
+        {inHalf.length ? inHalf.map((e) => {
+          const f = flagged(e);
+          return (
+            <li key={e.id} className={`grid grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-3 ${f ? "bg-cardinal/15" : ""}`}>
+              <span className="font-display font-black text-2xl text-white/40 w-7">{e.slot}</span>
+              <div>
+                <p className="font-semibold">{pname(e.player_id)}</p>
+                <p className="text-sm text-white/60">{label(e.result)}{e.rbi ? `, ${e.rbi} RBI` : ""}{e.scored ? ", scored" : ""}</p>
+                {f && <p className="text-sm font-semibold text-cardinal">Doesn’t match: {f.reason.toLowerCase()}</p>}
+              </div>
+              {!final && (
+                <div className="flex gap-2 text-sm">
+                  <Link href={`${here}&edit=${e.slot}`} className="rounded-lg bg-white/10 px-3 py-2 font-bold hover:bg-white/20">Fix</Link>
+                  <form action={deleteAtBat}><input type="hidden" name="entry_id" value={e.id} /><input type="hidden" name="path" value={here} />
+                    <button className="rounded-lg px-3 py-2 text-white/60 hover:text-white" aria-label={`Delete at-bat ${e.slot}`}>Delete</button></form>
+                </div>
+              )}
+            </li>
+          );
+        }) : <li className="px-5 py-4 text-white/55">No at-bats in this half-inning yet.</li>}
+      </ol>
+
+      {!final && (
+        <form action={saveAtBat} className="mt-6 rounded-3xl glass border border-white/15 p-5 sm:p-6 space-y-5">
+          <h3 className="font-display font-extrabold text-2xl">{editing ? `Fix batter ${slot}` : `Batter ${slot}`}</h3>
+          {[["game_id", game.id], ["side", side], ["inning", inning], ["half", half], ["slot", slot], ["path", here]].map(([n, v]) => <input key={n} type="hidden" name={String(n)} value={String(v)} />)}
+          <label className="block">
+            <span className="text-sm font-semibold text-white/70">Batter</span>
+            <select name="player_id" required defaultValue={editing?.player_id ?? ""} className="mt-1 w-full rounded-xl bg-night border border-white/20 px-4 py-3 text-lg">
+              <option value="" disabled>Choose the batter</option>
+              {players.map((p) => <option key={p.id} value={p.id}>{p.name}{p.number ? ` #${p.number}` : ""}</option>)}
+            </select>
+            {!players.length && <span className="mt-1 block text-sm text-cardinal">This team has no roster yet.</span>}
+          </label>
+          <fieldset>
+            <legend className="text-sm font-semibold text-white/70">How it ended</legend>
+            <div className="mt-2 grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {RESULTS.map(([code, name]) => (
+                <label key={code} className="relative">
+                  <input type="radio" name="result" value={code} required defaultChecked={editing?.result === code} className="peer sr-only" />
+                  <span className="block rounded-xl bg-white/10 px-2 py-3 text-center font-bold cursor-pointer peer-checked:bg-gold peer-checked:text-night peer-focus-visible:outline peer-focus-visible:outline-3 peer-focus-visible:outline-gold">{name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap items-end gap-6">
+            <label><span className="text-sm font-semibold text-white/70">RBI</span>
+              <select name="rbi" defaultValue={editing?.rbi ?? 0} className="mt-1 block rounded-xl bg-night border border-white/20 px-4 py-3 text-lg">{[0, 1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+            <label className="flex items-center gap-3 py-3"><input type="checkbox" name="scored" defaultChecked={editing?.scored} className="size-6 accent-[var(--color-gold)]" /><span className="font-semibold">This batter scored</span></label>
+          </div>
+          <p className="text-sm text-white/50">If a runner scores later, come back and tap Fix on their at-bat to check “scored”.</p>
+          <div className="flex gap-3">
+            <button className="flex-1 rounded-xl bg-gold text-night font-bold text-lg px-6 py-4 hover:bg-white">{editing ? "Save fix" : "Save at-bat"}</button>
+            {editing && <Link href={here} className="rounded-xl bg-white/10 px-6 py-4 font-bold">Cancel</Link>}
+          </div>
+        </form>
+      )}
+
+      <div className="mt-10 flex flex-wrap gap-3 border-t border-white/10 pt-6">
+        <Link href={`${leaguePath}/score`} className="rounded-xl bg-white/10 px-5 py-3 font-bold hover:bg-white/20">Live scoreboard</Link>
+        {!final && (
+          <form action={endGameFromBook}>
+            <input type="hidden" name="game_id" value={game.id} /><input type="hidden" name="path" value={here} />
+            <button className="rounded-xl bg-cardinal px-5 py-3 font-bold hover:brightness-110">End game and apply stats</button>
+          </form>
+        )}
+      </div>
+    </>
+  );
+}
+
+export default function BookPage({ params, searchParams }: { params: P; searchParams: SP }) {
+  return (
+    <div className="bg-night text-white min-h-screen">
+      <div className="max-w-3xl mx-auto px-5 pt-32 pb-24">
+        <h1 className="font-display font-black italic text-5xl sm:text-6xl leading-none">The book</h1>
+        <Suspense fallback={<div className="mt-8 h-64 rounded-3xl bg-white/5" />}><Book params={params} searchParams={searchParams} /></Suspense>
+      </div>
+    </div>
+  );
+}

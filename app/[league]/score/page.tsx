@@ -68,9 +68,10 @@ function LiveControls({ g, away, home, path }: { g: Game; away: string; home: st
         </div>
       </div>
 
+      <Link href={`${path.replace(/\/score$/, "")}/book/${g.id}`} className="mt-5 block rounded-xl bg-white text-night text-center font-bold px-4 py-3 hover:bg-gold">Open the book</Link>
       <div className="mt-5 grid grid-cols-2 gap-2 border-t border-white/10 pt-5">
         <Btn id={g.id} op="next" path={path}>Next half-inning</Btn>
-        <Btn id={g.id} op="final" path={path}>End game (final)</Btn>
+        <Btn id={g.id} op="final" path={path}>End game and apply stats</Btn>
       </div>
     </section>
   );
@@ -79,24 +80,27 @@ function LiveControls({ g, away, home, path }: { g: Game; away: string; home: st
 async function Scorekeeper({ params }: { params: P }) {
   const key = (await params).league;
   const supabase = await supabaseServer();
-  const q = supabase.from("leagues").select("id, name, slug, created_by");
+  const q = supabase.from("leagues").select("id, name, slug");
   const { data: league } = /^\d+$/.test(key) ? await q.eq("id", key).maybeSingle() : await q.eq("slug", key.toLowerCase()).maybeSingle();
   if (!league) notFound();
   const leaguePath = `/${league.slug ?? league.id}`;
   const path = `${leaguePath}/score`;
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
-  if (user.id !== league.created_by) {
-    return <p className="mt-10 text-white/70">Only the commissioner of {league.name} can keep score. <Link href={leaguePath} className="underline">Back to the league</Link></p>;
-  }
-
-  const [{ data: games }, { data: teams }] = await Promise.all([
+  const [{ data: runs }, { data: games }, { data: teams }] = await Promise.all([
+    supabase.rpc("can_run_league", { lid: league.id }),
     supabase.from("league_games").select("*").eq("league_id", league.id).order("game_date").order("game_time", { nullsFirst: false }),
     supabase.from("league_teams").select("id, name").eq("league_id", league.id),
   ]);
+  const keep = new Set<number>();
+  if (!runs) {
+    const checks = await Promise.all((teams ?? []).map(async (t) => [t.id as number, (await supabase.rpc("can_keep_book", { tid: t.id })).data] as const));
+    for (const [id, ok] of checks) if (ok) keep.add(id);
+    if (!keep.size) return <p className="mt-10 text-white/70">Only the commissioner, team managers and people with a day pass can keep score in {league.name}. <Link href={leaguePath} className="underline">Back to the league</Link></p>;
+  }
   const names = new Map((teams ?? []).map((t) => [t.id as number, t.name as string]));
   const team = (id: number) => names.get(id) ?? "TBA";
-  const G = (games ?? []) as Game[];
+  const G = ((games ?? []) as Game[]).filter((g) => runs || keep.has(g.home_team_id) || keep.has(g.away_team_id));
   const today = new Date().toISOString().slice(0, 10);
   const live = G.filter((g) => g.status === "live");
   const ready = G.filter((g) => g.status === "scheduled" && g.game_date <= today).reverse().concat(G.filter((g) => g.status === "scheduled" && g.game_date > today)).slice(0, 12);

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase";
 import { lookupZip } from "@/lib/geo";
 
-const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new"]);
+const RESERVED = new Set(["login", "leagues", "api", "admin", "about", "new", "live"]);
 
 export async function createLeague(formData: FormData) {
   const supabase = await supabaseServer();

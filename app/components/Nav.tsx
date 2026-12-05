@@ -7,9 +7,13 @@ export default async function Nav() {
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   let name: string | null = null;
+  let admin = false;
   if (user) {
-    const { data } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
-    name = data?.display_name ?? null;
+    const [{ data }, { data: isAdmin }] = await Promise.all([
+      supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+      supabase.rpc("is_site_admin"),
+    ]);
+    name = data?.display_name ?? null; admin = !!isAdmin;
   }
   return (
     <header className="fixed inset-x-0 top-0 z-40 bg-night/70 backdrop-blur-md border-b border-white/10">
@@ -26,6 +30,7 @@ export default async function Nav() {
                 <Link href={name ? `/players/${user.id}` : "/profile"} className="rounded-xl px-4 py-2.5 hover:bg-white/10">{name ? "My profile" : "Finish your profile"}</Link>
                 <Link href="/live" className="rounded-xl px-4 py-2.5 hover:bg-white/10 inline-flex items-center gap-2"><span className="size-2 rounded-full bg-cardinal" aria-hidden="true" />My live games</Link>
                 <Link href="/live?view=all" className="rounded-xl px-4 py-2.5 hover:bg-white/10">All live games</Link>
+                {admin && <Link href="/admin" className="rounded-xl px-4 py-2.5 hover:bg-white/10">Diamond HQ admin</Link>}
                 <form action={signOut} className="border-t border-white/10 mt-1 pt-1"><button className="w-full text-left rounded-xl px-4 py-2.5 hover:bg-white/10">Sign out</button></form>
               </div>
             </details>

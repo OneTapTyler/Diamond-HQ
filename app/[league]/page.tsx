@@ -129,6 +129,14 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
   const T = (teams ?? []) as Team[]; const G = (games ?? []) as Game[]; const R = (players ?? []) as Player[];
   const names = new Map(T.map((t) => [t.id, t.name])); const teamName = (id: number) => names.get(id) ?? "TBA";
   const joined = !!user && (members ?? []).some((m) => m.user_id === user.id);
+  const staff = { runs: false, keeps: false };
+  if (user) {
+    const [{ data: runs }, { data: mgr }] = await Promise.all([
+      supabase.rpc("can_run_league", { lid: league.id }),
+      supabase.from("team_managers").select("team_id").eq("user_id", user.id).in("team_id", T.map((t) => t.id).concat(0)),
+    ]);
+    staff.runs = !!runs; staff.keeps = !!mgr?.length;
+  }
   const color = league.primary_color || "#1636d6"; const accent = league.accent_color || "#ffc22e";
   const path = `/${league.slug ?? league.id}`;
   const parks = (league.fields ?? []) as Park[];
@@ -164,7 +172,12 @@ async function LeagueSite({ params, searchParams }: { params: P; searchParams: S
                 <button className="rounded-full font-bold px-6 py-3 text-white hover:brightness-110" style={{ background: accent }}>{user ? "Join this league" : "Create a profile to join"}</button>
               </form>
             )}
-            {user?.id === league.created_by && <Link href={`${path}/score`} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-bold hover:bg-white/25"><span className="size-2 rounded-full bg-cardinal" aria-hidden="true" />Keep score live</Link>}
+            {(staff.runs || staff.keeps) && (
+              <div className="flex flex-wrap gap-2">
+                <Link href={`${path}/score`} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-bold hover:bg-white/25"><span className="size-2 rounded-full bg-cardinal" aria-hidden="true" />Scoreboard and book</Link>
+                <Link href={`${path}/manage`} className="rounded-full bg-white/15 px-4 py-2 text-sm font-bold hover:bg-white/25">{staff.runs ? "Managers and passes" : "Day passes"}</Link>
+              </div>
+            )}
             <Link href="/" className="inline-flex items-center gap-2 text-xs text-white/60 hover:text-white"><Crest height={26} />Part of Diamond HQ</Link>
           </div>
         </div>
